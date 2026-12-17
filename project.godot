@@ -1,0 +1,37 @@
+; StrungShartz Saga I - projeto Godot 4.3+
+config_version=5
+
+[application]
+
+config/name="StrungShartz Saga I"
+config/description="FPS de atirador de elite: posição fixa, ondas de inimigos, balística realista."
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://scripts/game.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[layer_names]
+
+3d_physics/layer_1="mundo"
+3d_physics/layer_2="inimigos"
+3d_physics/layer_3="jogador"
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+[rendering]
+
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+textures/vram_compression/import_etc2_astc=true
