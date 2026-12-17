@@ -1,4 +1,4 @@
-# STRUNGSHARTZ SAGA I
+<img width="1672" height="941" alt="background" src="https://github.com/user-attachments/assets/2b8986d0-e000-47d2-81b6-173434b52cb8" />
 
 > **A precisão é sua única vantagem. Cada disparo conta.**
 
