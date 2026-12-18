@@ -103,13 +103,13 @@ Dano, munição, cadência, recuo, dispersão e balística continuam separados e
 
 ```text
 StrungShartzSagaI/
-├── assets/
-│   ├── first_person/  # Rig PSX e créditos (importados localmente)
-│   └── weapons/       # Modelos externos e pack Quaternius
+├── addons/fps-hands/  # Rigs e animações originais de mãos
+├── assets/guns/       # Modelos FBX e texturas PBR originais
+├── resources/
+│   └── viewmodels/    # Perfis visuais individuais por arma
 ├── docs/              # Documentação técnica
 ├── scenes/            # Cenas do jogo
 ├── scripts/           # Lógica, sistemas e mecânicas
-├── tools/             # Utilitários de importação e manutenção
 ├── icon.svg           # Ícone do projeto
 ├── project.godot      # Configuração principal da Godot
 └── README.md
