@@ -98,11 +98,24 @@ func fit_gun(gm: Node3D, gb: AABB, h_r: Vector3, h_l: Vector3, nudge := Vector3.
 	var pr := _bone_in(base, palm_r)
 	var k := rig_len / maxf(gb.size.z, 0.05)               # mesmo comprimento da arma de exemplo
 	var dg := h_r.distance_to(h_l)
-	if dg > 0.18 and palm_l >= 0:                          # armas de duas mãos: respeita o espaçamento
-		var pl := _bone_in(base, palm_l)
+	var two := dg > 0.18 and palm_l >= 0                   # arma de duas mãos
+	var rot := Basis(Vector3.UP, PI)                       # cano do rig aponta para +Z
+	var pl := Vector3.ZERO
+	if two:
+		pl = _bone_in(base, palm_l)
 		k = clampf(pr.distance_to(pl) / dg, k * 0.75, k * 1.3)
-	var bs := Basis(Vector3.UP, PI) * k                    # cano do rig aponta para +Z
-	gm.transform = Transform3D(bs, pr - bs * h_r + nudge)
+		# gira a arma para a linha entre as duas empunhaduras coincidir com a linha entre as palmas
+		var vg := rot * (h_l - h_r)
+		var vr := pl - pr
+		if vg.length() > 0.001 and vr.length() > 0.001:
+			var q := Quaternion(vg.normalized(), vr.normalized())
+			if q.get_angle() < 0.6:
+				rot = Basis(q) * rot
+	var bs := rot * k
+	var t := pr - bs * h_r
+	if two:
+		t = ((pr - bs * h_r) + (pl - bs * h_l)) * 0.5       # meio-termo entre as duas mãos
+	gm.transform = Transform3D(bs, t + nudge)
 	base.add_child(gm)
 
 ## Prende um objeto (granada) na mão direita; `item` é medido em metros.
