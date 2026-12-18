@@ -45,7 +45,7 @@ static var list: Array = [
 	 "mass": 0.0056, "cd": 0.35, "cal": 0.0092, "mag": 71, "reserve": 284, "cycle": 0.07, "reload": 3.8,
 	 "auto": true, "pellets": 1, "spread": 0.0, "acc": 0.003, "hip": 0.02, "zoom": [1.5],
 	 "recoil": 0.55, "sway": 0.6, "pen": 0, "sound": "smg", "len": 0.9, "scope_overlay": false},
-	{"id": "mag44", "view_profile": VIEW_MAG44, "name": "Luger P08", "type": "Pistola semi-automática", "damage": 48.0, "velocity": 350.0,
+	{"id": "mag44", "view_profile": VIEW_MAG44, "name": "Flare Gun", "type": "Pistola de sinalização", "damage": 48.0, "velocity": 350.0,
 	 "mass": 0.008, "cd": 0.35, "cal": 0.009, "mag": 8, "reserve": 56, "cycle": 0.2, "reload": 2.0,
 	 "auto": false, "pellets": 1, "spread": 0.0, "acc": 0.002, "hip": 0.009, "zoom": [1.3],
 	 "recoil": 1.6, "sway": 0.3, "pen": 0, "sound": "pistol", "len": 0.3, "scope_overlay": false},
