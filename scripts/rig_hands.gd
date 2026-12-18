@@ -5,7 +5,7 @@ extends RefCounted
 
 const PSX_SCENE := "res://assets/first_person/arms_rig.glb"
 const PSX_SCALE := 0.36
-const PSX_OFFSET := Vector3(-0.10, -0.01, 0.0)
+const PSX_OFFSET := Vector3(0.0, -0.04, -0.50)
 
 const LEGACY_DIR := "res://addons/fps-hands/"
 const LEGACY_SCENES := {
@@ -86,15 +86,18 @@ func enter(parent: Node3D) -> bool:
 	if root == null or not is_instance_valid(parent):
 		return false
 	if mode == "psx":
-		# O GLB foi animado em relação à sua câmera interna. Convertemos todo
-		# o rig para esse referencial, mantendo a câmera do asset inativa.
-		var camera_node := root.find_child("camera", true, false) as Node3D
-		var camera_transform := _relative_transform(camera_node) if camera_node != null else Transform3D.IDENTITY
+		# "camera" é um osso do Skeleton3D, não um Node3D independente.
+		# Usamos sua posição de repouso para remover a altura de autoria do rig,
+		# mas ignoramos sua rotação: ela é lateral e colocaria uma mão atrás da câmera FPS.
+		var camera_bone := skel.find_bone("camera")
+		var anchor := Vector3(0.0, 1.743, 0.0)
+		if camera_bone >= 0:
+			var skeleton_in_root := _relative_transform(skel)
+			anchor = (skeleton_in_root * skel.get_bone_global_rest(camera_bone)).origin
+		var view_scale := Basis.IDENTITY.scaled(Vector3.ONE * PSX_SCALE)
+		root.transform = Transform3D(view_scale, -anchor * PSX_SCALE + PSX_OFFSET)
 		for node in root.find_children("*", "Camera3D", true, false):
 			(node as Camera3D).current = false
-		var view_scale := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * PSX_SCALE), Vector3.ZERO)
-		root.transform = view_scale * camera_transform.affine_inverse()
-		root.position += PSX_OFFSET
 		parent.add_child(root)
 		if not animation_player.animation_finished.is_connected(_on_psx_animation_finished):
 			animation_player.animation_finished.connect(_on_psx_animation_finished)
