@@ -33,21 +33,39 @@ static func gun_material(name: String) -> StandardMaterial3D:
 	_mat_cache[name] = m
 	return m
 
-static func has_gun(name: String) -> bool:
-	return ResourceLoader.exists("res://assets/guns/%s/model.fbx" % name)
+static func _gun_path(name: String) -> String:
+	if name.begins_with("q:"):
+		return "res://assets/weapons/quaternius/%s.fbx" % name.trim_prefix("q:")
+	return "res://assets/guns/%s/model.fbx" % name
 
-## Instancia o modelo FBX com o material PBR aplicado. Eixo longo = Z.
+static func has_gun(name: String) -> bool:
+	return ResourceLoader.exists(_gun_path(name))
+
+## Instancia armas Quaternius sem sobrescrever os materiais importados.
+## Modelos antigos continuam recebendo as texturas PBR de assets/guns.
 static func gun(name: String) -> Node3D:
-	var path := "res://assets/guns/%s/model.fbx" % name
-	if not _scene_cache.has(name):
-		_scene_cache[name] = load(path)
-	var n: Node3D = (_scene_cache[name] as PackedScene).instantiate()
-	var m := gun_material(name)
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var inst := mi as MeshInstance3D
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for s in inst.mesh.get_surface_count():
-			inst.set_surface_override_material(s, m)
+	var path := _gun_path(name)
+	var cache_key := name
+	if not _scene_cache.has(cache_key):
+		_scene_cache[cache_key] = load(path) as PackedScene
+	var packed := _scene_cache[cache_key] as PackedScene
+	if packed == null:
+		push_warning("Não foi possível carregar o modelo de arma: %s" % path)
+		return null
+	var n := packed.instantiate() as Node3D
+	if n == null:
+		push_warning("A cena da arma não possui raiz Node3D: %s" % path)
+		return null
+	if name.begins_with("q:"):
+		for node in n.find_children("*", "MeshInstance3D", true, false):
+			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return n
+	var material := gun_material(name)
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for surface in instance.mesh.get_surface_count():
+			instance.set_surface_override_material(surface, material)
 	return n
 
 static func nature(name: String) -> PackedScene:

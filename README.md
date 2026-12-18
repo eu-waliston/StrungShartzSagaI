@@ -22,7 +22,7 @@ O jogo combina mecânicas de sniper, diferentes categorias de armas, balística,
 - **Inimigos com comportamentos distintos:** fuzileiros, corredores, unidades pesadas, granadeiros e snipers.
 - **Interface de combate:** minimapa configurável, informações de combate e câmera de abate em câmera lenta.
 - **Configurações persistentes:** sensibilidade, FOV, volume, qualidade gráfica e opções de acessibilidade/visualização são salvas localmente.
-- **Modelos 3D personalizáveis:** substitua os modelos de armas integrados por arquivos externos no formato GLB.
+- **Modelos 3D personalizáveis:** use modelos externos em GLB e FBX.
 
 ## 🔫 Arsenal
 
@@ -82,42 +82,35 @@ A AX-50 possui capacidade de atravessar alvos, enquanto cada arma apresenta par�
 
 A cena inicial do projeto é o menu principal.
 
-## 🧩 Modelos 3D de armas
+## 🧩 Viewmodel: mãos e arsenal 3D
 
-O projeto já possui modelos de armas gerados proceduralmente por código. Modelos externos são opcionais.
+O viewmodel usa um rig de braços PSX animado e modelos de armas Quaternius. A câmera de autoria do GLB fornece o referencial de repouso para alinhar braços e sockets; ela permanece desativada durante o jogo. As mãos cuidam das animações, enquanto cada arma possui um socket visual independente, normalizado pelo comprimento do modelo. Isso evita escalar o personagem para compensar diferenças entre FBX.
 
-Para utilizar modelos próprios:
+Os arquivos binários dos packs são importados localmente com o utilitário incluído:
 
-1. Exporte ou obtenha o modelo no formato `.glb`.
-2. Coloque o arquivo em `assets/weapons/`.
-3. Utilize exatamente o ID correspondente à arma:
+```bash
+python3 tools/import_viewmodel_assets.py \
+  --arms-zip "/caminho/psx-first-person-arms-free-game-assets.zip" \
+  --guns-zip "/caminho/Ultimate Gun Pack by Quaternius.zip"
+```
 
-   ```text
-   sr44.glb
-   m81.glb
-   vk9.glb
-   p9.glb
-   s12.glb
-   ax50.glb
-   mp7.glb
-   lmg.glb
-   mag44.glb
-   ```
+O comando copia o rig para `assets/first_person/arms_rig.glb` e os modelos de armas para `assets/weapons/quaternius/`. Em seguida, abra o projeto no Godot 4.3+ e aguarde a importação automática dos arquivos.
 
-4. Abra o projeto no editor Godot para importar os arquivos.
+Os perfis visuais ficam em `scripts/weapons.gd`. `view_length` controla o comprimento final da arma, `view_position` posiciona o socket e `view_rotation_degrees` permite corrigir modelos com orientação diferente. Os atributos de dano, munição, recuo, cadência e balística permanecem independentes desses ajustes visuais.
 
-O jogo detecta os modelos automaticamente. Caso seja necessário ajustar orientação, escala ou posição, utilize as propriedades `model_rot`, `model_scale` e `model_offset` em `scripts/weapons.gd`.
-
-Consulte **[`assets/weapons/LEIA-ME.txt`](assets/weapons/LEIA-ME.txt)** para instruções adicionais e referências de modelos.
+Enquanto os novos assets não forem importados, o jogo mantém o addon de mãos e os modelos antigos como fallback. Consulte [a documentação da refatoração do viewmodel](docs/VIEWMODEL_REFACTOR.md) para detalhes de importação, animações, perfis e licenças.
 
 ## 🗂️ Estrutura do projeto
 
 ```text
 StrungShartzSagaI/
 ├── assets/
-│   └── weapons/       # Modelos 3D externos e instruções
+│   ├── first_person/  # Rig PSX e créditos (importados localmente)
+│   └── weapons/       # Modelos externos e pack Quaternius
+├── docs/              # Documentação técnica
 ├── scenes/            # Cenas do jogo
 ├── scripts/           # Lógica, sistemas e mecânicas
+├── tools/             # Utilitários de importação e manutenção
 ├── icon.svg           # Ícone do projeto
 ├── project.godot      # Configuração principal da Godot
 └── README.md
@@ -142,7 +135,7 @@ As opções podem ser ajustadas no menu do jogo e são armazenadas localmente:
 - **Engine:** Godot Engine 4.3+
 - **Linguagem:** GDScript
 - **Renderização:** Forward+
-- **Modelos externos:** GLB
+- **Modelos externos:** GLB e FBX
 
 ## 📌 Desenvolvimento
 

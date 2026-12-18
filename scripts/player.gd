@@ -12,9 +12,9 @@ const RigHands = preload("res://scripts/rig_hands.gd")
 ## ---- Visual em 1ª pessoa (mãos animadas do addon fps-hands) -----------------------------
 ## Para ajustar o "tamanho" e a "distância" das armas, mexa só nestes valores:
 const RIG_ON := true                              # false = volta aos braços antigos feitos em código
-const RIG_SCALE := 0.48                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
-const RIG_HIP := Vector3(0.02, -0.30, -0.28)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
-const RIG_CENTER_X := 0.0                         # ajuste fino do centro horizontal da arma na tela (+ = direita)
+const RIG_SCALE := 0.48                           # escala apenas do rig antigo de fallback
+const RIG_HIP := Vector3(0.02, -0.30, -0.28)      # posição apenas do rig antigo de fallback
+const RIG_CENTER_X := 0.0                         # ajuste horizontal apenas do rig antigo de fallback
 const THROW_ANIM := 0.5                           # duração da animação do arremesso (s)
 
 class Hitbox extends StaticBody3D:
@@ -111,7 +111,6 @@ var elbow_l := Vector3.ZERO
 var thr: Node3D
 var rig                                   # RigHands (mãos animadas) ou null
 var gun_node: Node3D
-var muzzle_gm := Vector3.ZERO
 var rig_hip := Vector3.ZERO
 var rig_ads := Vector3.ZERO
 var thr_rig                               # RigHands do arremesso (rig da faca) ou null
@@ -134,114 +133,191 @@ func _hand_point(gb: AABB, data: Array) -> Vector3:
 	)
 
 func _build_viewmodel() -> void:
-	if vm: vm.queue_free()
+	if vm:
+		vm.queue_free()
 	rig = null
-	gun_node = null
+	rig_hip = Vector3.ZERO
+	rig_ads = Vector3.ZERO
 	vm = Node3D.new()
+	vm.name = "Viewmodel"
 	cam.add_child(vm)
+
 	var w := weapon()
-	var gm: Node3D
-	var muzzle := Vector3(0, 0.02, -0.7)
-	var mname: String = w.get("model", "")
-	if mname != "" and AssetsLib.has_gun(mname):          # modelo FBX do kit (PBR)
-		var model := AssetsLib.gun(mname)
-		for hn in w.get("hide", []):
-			var h := model.find_child(hn, true, false)
-			if h: (h as Node3D).visible = false
-		var sc := float(w.get("model_scale", 1.0))
-		model.scale = Vector3.ONE * sc
-		# Alguns FBX são exportados com o cano no eixo oposto. A rotação é
-		# configurável por arma em weapons.gd, sem alterar o rig inteiro.
-		var model_rotation: Vector3 = w.get("model_rotation", Vector3.ZERO)
-		model.rotation = model_rotation
-		if w.has("tint"): AssetsLib.tint(model, mname, w["tint"])
-		var ab := AssetsLib.bounds(model)
-		var lo := ab.position * sc
-		var sz := ab.size * sc
-		var extra := clampf(0.75 - sz.z, 0.0, 0.55)      # armas curtas ficam mais à frente da câmera
-		var off := Vector3(-(lo.x + sz.x * 0.5), 0.05 - (lo.y + sz.y), 0.28 - extra - (lo.z + sz.z))
-		model.position = off
-		gm = Node3D.new()
-		gm.add_child(model)
-		muzzle = Vector3(0, off.y + lo.y + sz.y * 0.75, off.z + lo.z - 0.03)
-		sight_h = 0.058
-	else:                                                   # reserva: modelo procedural
+	var gm := Node3D.new()
+	gm.name = "WeaponRoot"
+	var muzzle := Vector3(0.0, 0.02, -0.7)
+	var requested_model := str(w.get("model", ""))
+	var model_name := requested_model
+	if not AssetsLib.has_gun(model_name):
+		model_name = str(w.get("legacy_model", ""))
+	var is_quaternius := model_name.begins_with("q:")
+
+	if not model_name.is_empty() and AssetsLib.has_gun(model_name):
+		var model := AssetsLib.gun(model_name)
+		if model != null:
+			for hide_name in w.get("hide", []):
+				var hidden := model.find_child(str(hide_name), true, false)
+				if hidden is Node3D:
+					(hidden as Node3D).visible = false
+
+			if is_quaternius:
+				# O pack Quaternius usa +X como eixo longitudinal. Girar +90° em Y
+				# coloca o cano em -Z, que é a direção frontal da câmera Godot.
+				var source_bounds := AssetsLib.bounds(model)
+				var source_length := maxf(source_bounds.size.x, 0.001)
+				var target_length := float(w.get("view_length", 0.72))
+				var model_scale := target_length / source_length
+				var model_rotation_degrees: Vector3 = w.get(
+					"view_rotation_degrees", Vector3(0.0, 90.0, 0.0)
+				)
+				var rotation_radians := Vector3(
+					deg_to_rad(model_rotation_degrees.x),
+					deg_to_rad(model_rotation_degrees.y),
+					deg_to_rad(model_rotation_degrees.z)
+				)
+				var rotation_basis := Basis.from_euler(rotation_radians)
+				model.rotation_degrees = model_rotation_degrees
+				model.scale = Vector3.ONE * model_scale
+				model.position = -(rotation_basis * source_bounds.get_center()) * model_scale
+				gm.add_child(model)
+				gm.position = w.get("view_position", Vector3(0.02, -0.18, -0.42))
+				gm.rotation_degrees = w.get("view_socket_rotation_degrees", Vector3.ZERO)
+				var muzzle_source := Vector3(
+					source_bounds.end.x if bool(w.get("muzzle_positive_x", true)) else source_bounds.position.x,
+					source_bounds.get_center().y,
+					source_bounds.get_center().z
+				)
+				var muzzle_in_root := model.position + model.basis * muzzle_source
+				muzzle = muzzle_in_root
+				sight_h = float(w.get("sight_height", 0.06))
+			else:
+				# Compatibilidade com os modelos FBX antigos enquanto o importador
+				# de assets ainda não tiver sido executado.
+				var legacy_scale := float(w.get("model_scale", 1.0))
+				model.scale = Vector3.ONE * legacy_scale
+				var model_rotation: Vector3 = w.get("model_rotation", Vector3.ZERO)
+				model.rotation = model_rotation
+				if w.has("tint"):
+					AssetsLib.tint(model, model_name, w["tint"])
+				var legacy_bounds := AssetsLib.bounds(model)
+				var lo := legacy_bounds.position * legacy_scale
+				var size := legacy_bounds.size * legacy_scale
+				var extra := clampf(0.75 - size.z, 0.0, 0.55)
+				var offset := Vector3(
+					-(lo.x + size.x * 0.5),
+					0.05 - (lo.y + size.y),
+					0.28 - extra - (lo.z + size.z)
+				)
+				model.position = offset
+				gm.add_child(model)
+				muzzle = Vector3(0, offset.y + lo.y + size.y * 0.75, offset.z + lo.z - 0.03)
+				sight_h = 0.058
+		else:
+			gm = GunModels.build(w["id"])
+			muzzle = gm.get_meta("muzzle")
+			sight_h = gm.get_meta("sight")
+	else:
 		gm = GunModels.build(w["id"])
 		muzzle = gm.get_meta("muzzle")
 		sight_h = gm.get_meta("sight")
+
 	var gb := AssetsLib.bounds(gm)
-	var hd: Dictionary = w.get("hands", {"r": [0.35, 0.2, 0.0, "y"], "l": [0.65, 0.3, 0.0, "z"]})
-	hand_r = _hand_point(gb, hd["r"])
-	hand_l = _hand_point(gb, hd["l"])
-	# ---- mãos novas: braços animados do addon, com a arma do jogo encaixada
+	var hands_data: Dictionary = w.get(
+		"hands", {"r": [0.35, 0.2, 0.0, "y"], "l": [0.65, 0.3, 0.0, "z"]}
+	)
+	hand_r = _hand_point(gb, hands_data["r"])
+	hand_l = _hand_point(gb, hands_data["l"])
+
 	if RIG_ON:
-		var r = RigHands.new()
-		if r.setup(str(w.get("rig", "ak"))):
+		var candidate = RigHands.new()
+		if candidate.setup(str(w.get("rig", "ak"))):
 			var holder := Node3D.new()
-			holder.rotation.y = PI                          # o rig do addon olha para +Z
+			# O rig antigo olha para +Z. O novo asset PSX já é alinhado pela
+			# câmera autoral e não pode receber outra rotação de 180°.
+			if not candidate.uses_psx():
+				holder.rotation.y = PI
 			vm.add_child(holder)
-			if r.enter(holder) and r.can_fit():
-				r.fit_gun(
-					gm,
-					gb,
-					hand_r,
-					hand_l,
-					w.get("rig_off", Vector3.ZERO),
-					float(w.get("gun_scale", 1.0)),
-					bool(w.get("two_handed", true))
-				)
-				if OS.is_debug_build(): print("[RIG] %s  escala/ref=%.2f  tam_modelo=%s" % [w["id"], r.last_ratio, gb.size])
-				rig = r
-				gun_node = gm
+			if candidate.enter(holder) and candidate.can_fit():
+				rig = candidate
+				if rig.uses_psx():
+					vm.scale = Vector3.ONE
+					vm.add_child(gm)
+					rig_hip = Vector3.ZERO
+					rig_ads = Vector3(0.0, 0.11, 0.035)
+					# Para o fallback antigo usado com o rig PSX, posicionamos o
+					# conjunto por perfil, sem calcular escala pelas palmas.
+					if not is_quaternius:
+						gm.position = Vector3(0.02, -0.18, -0.42)
+				else:
+					rig.fit_gun(
+						gm,
+						gb,
+						hand_r,
+						hand_l,
+						w.get("rig_off", Vector3.ZERO),
+						float(w.get("gun_scale", 1.0)),
+						bool(w.get("two_handed", true))
+					)
+					vm.scale = Vector3.ONE * RIG_SCALE
+					rig_hip = RIG_HIP * RIG_SCALE
+					var center_in_vm: Vector3 = vm.global_transform.affine_inverse() * gm.to_global(gb.get_center())
+					rig_hip.x = -center_in_vm.x * RIG_SCALE + RIG_CENTER_X
+					var ads_y := float(w.get("ads_y", 0.88))
+					var ads_z := float(w.get("ads_z", 0.62))
+					var sight_point := Vector3(
+						gb.get_center().x,
+						gb.position.y + gb.size.y * ads_y,
+						gb.position.z + gb.size.z * ads_z
+					)
+					var sight_in_vm: Vector3 = vm.global_transform.affine_inverse() * gm.to_global(sight_point)
+					rig_ads = Vector3(-sight_in_vm.x, -sight_in_vm.y, rig_hip.z)
+				rig.restart("take")
 			else:
 				holder.queue_free()
-				if r.root and not r.root.is_inside_tree(): r.root.free()
-	if rig:
-		vm.scale = Vector3.ONE * RIG_SCALE
-		rig_hip = RIG_HIP * RIG_SCALE
-		# Centraliza a arma (e as mãos que a seguram) na horizontal: o eixo do cano fica sobre a mira.
-		# O encaixe das mãos deslocava o conjunto para a direita; compensa pelo centro real do modelo.
-		var gc: Vector3 = vm.global_transform.affine_inverse() * gm.to_global(gb.get_center())
-		rig_hip.x = -gc.x * RIG_SCALE + RIG_CENTER_X
-		# Usa um ponto de mira calibrável por arma, no espaço local do modelo.
-		# spv já está no espaço local do viewmodel: não multiplicar RIG_SCALE novamente.
-		var ads_y := float(w.get("ads_y", 0.88))
-		var ads_z := float(w.get("ads_z", 0.62))
-		var sp := Vector3(gb.get_center().x, gb.position.y + gb.size.y * ads_y,
-			gb.position.z + gb.size.z * ads_z)
-		var spv: Vector3 = vm.global_transform.affine_inverse() * gm.to_global(sp)
-		rig_ads = Vector3(-spv.x, -spv.y, rig_hip.z)
-		rig.restart("take")
-	else:
+				if candidate.root and not candidate.root.is_inside_tree():
+					candidate.root.free()
+				rig = null
+
+	if rig == null:
 		vm.add_child(gm)
 		vm.scale = Vector3.ONE * 0.55
-	muzzle_gm = muzzle
+		vm.position = Vector3(0.14, -0.15, -0.42)
+	elif rig.uses_psx():
+		vm.position = Vector3.ZERO
+	else:
+		vm.position = rig_hip
+
 	muzzle_light = OmniLight3D.new()
 	muzzle_light.light_color = Color(1.0, 0.75, 0.4)
 	muzzle_light.omni_range = 10.0
 	muzzle_light.light_energy = 0.0
 	muzzle_light.shadow_enabled = false
 	muzzle_light.position = muzzle
-	vm.add_child(muzzle_light)
+	gm.add_child(muzzle_light)
+
 	flash = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.05; sm.height = 0.1; sm.radial_segments = 6; sm.rings = 3
-	flash.mesh = sm
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(1.0, 0.8, 0.4)
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flash.material_override = fm
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.05
+	sphere.height = 0.1
+	sphere.radial_segments = 6
+	sphere.rings = 3
+	flash.mesh = sphere
+	var flash_material := StandardMaterial3D.new()
+	flash_material.albedo_color = Color(1.0, 0.8, 0.4)
+	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash.material_override = flash_material
 	flash.position = muzzle + Vector3(0, 0, -0.05)
 	flash.visible = false
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	(gm if rig else vm).add_child(flash)
-	vm.position = rig_hip if rig else Vector3(0.14, -0.15, -0.42)
+	gm.add_child(flash)
+
 	if rig:
 		return
-	# ---- reserva: braços e luvas feitos em código
-	var fs := 0.72 if gb.size.z < 0.4 else 1.0          # pistolas: punho menor para mostrar a arma
-	arm_r = Arms.make_arm(false, hd["r"][3], fs)
-	arm_l = Arms.make_arm(true, hd["l"][3], fs)
+
+	# Fallback visual para instalações sem o rig importado.
+	var fist_scale := 0.72 if gb.size.z < 0.4 else 1.0
+	arm_r = Arms.make_arm(false, hands_data["r"][3], fist_scale)
+	arm_l = Arms.make_arm(true, hands_data["l"][3], fist_scale)
 	vm.add_child(arm_r)
 	vm.add_child(arm_l)
 	elbow_r = hand_r + (Vector3(0.17, -0.32, 0.55) if gb.size.z < 0.4 else Vector3(0.10, -0.32, 0.55))
@@ -251,21 +327,30 @@ func _build_viewmodel() -> void:
 
 func _build_throw_hand() -> void:
 	thr = Node3D.new()
-	thr.scale = Vector3.ONE * 0.55
 	cam.add_child(thr)
 	if RIG_ON:
 		var holder := Node3D.new()
-		holder.rotation.y = PI
-		thr.add_child(holder)
-		var r = RigHands.new()
-		if r.setup("knife") and r.enter(holder):
-			thr_rig = r
-			thr.scale = Vector3.ONE * RIG_SCALE
-			thr.position = RIG_HIP * RIG_SCALE
+		var candidate = RigHands.new()
+		if candidate.setup("knife"):
+			if not candidate.uses_psx():
+				holder.rotation.y = PI
+			thr.add_child(holder)
+			if candidate.enter(holder):
+				thr_rig = candidate
+				if thr_rig.uses_psx():
+					thr.scale = Vector3.ONE
+					thr.position = Vector3(0.0, -0.08, -0.05)
+				else:
+					thr.scale = Vector3.ONE * RIG_SCALE
+					thr.position = RIG_HIP * RIG_SCALE
+			else:
+				holder.queue_free()
+				if candidate.root and not candidate.root.is_inside_tree():
+					candidate.root.free()
 		else:
 			holder.queue_free()
-			if r.root and not r.root.is_inside_tree(): r.root.free()
 	if thr_rig == null:
+		thr.scale = Vector3.ONE * 0.55
 		thr_arm = Arms.make_arm(false, "y")
 		thr.add_child(thr_arm)
 	thr.visible = false
@@ -492,7 +577,6 @@ func _update_camera(delta: float) -> void:
 		yaw + recoil_yaw + sx + randf_range(-1, 1) * sh, 0.0)
 	cam.rotation_degrees.z = randf_range(-1.0, 1.0) * sh * 0.6
 	muzzle_light.light_energy = maxf(0.0, muzzle_light.light_energy - delta * 70.0)
-	if rig and gun_node: muzzle_light.global_position = gun_node.to_global(muzzle_gm)
 	flash.visible = muzzle_light.light_energy > 1.2
 
 func scope_overlay_on() -> bool:
