@@ -28,7 +28,7 @@ const GRIP_TWO_HANDS := 1
 
 @export_group("Posição em primeira pessoa")
 @export_range(0.1, 1.5, 0.01) var viewmodel_scale: float = 0.48
-@export var hip_position: Vector3 = Vector3(0.02, -0.30, -0.28)
+@export var hip_position: Vector3 = Vector3(0.02, -0.30, -0.58)
 @export var horizontal_center_offset: float = 0.0
 @export var viewmodel_rotation_degrees: Vector3 = Vector3.ZERO
 @export_range(0.0, 1.0, 0.01) var ads_height_ratio: float = 0.88
