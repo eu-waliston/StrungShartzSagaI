@@ -330,6 +330,10 @@ func alive_count() -> int:
 	return get_tree().get_nodes_in_group("enemy").size()
 
 func _process(delta: float) -> void:
+	if not is_instance_valid(player):
+		set_process(false)
+		push_error("Level interrompido: o Player não foi instanciado. Consulte o primeiro erro de compilação de player.gd.")
+		return
 	if not player.alive: return
 	if state == "break":
 		timer -= delta
