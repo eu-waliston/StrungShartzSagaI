@@ -13,7 +13,7 @@ static var list: Array = [
 	 "mass": 0.0095, "cd": 0.31, "cal": 0.0076, "mag": 10, "reserve": 60, "cycle": 0.30, "reload": 2.4,
 	 "auto": false, "pellets": 1, "spread": 0.0, "acc": 0.0006, "hip": 0.03, "zoom": [3.0, 6.0],
 	 "recoil": 1.6, "sway": 0.8, "pen": 1, "sound": "rifle", "len": 1.0, "scope_overlay": true},
-	{"id": "vk9", "rig": "ak", "hands": {"r": [0.38, 0.15, 0.0, "y"], "l": [0.68, 0.32, 0.0, "z"]}, "model": "AK-47", "name": "AK-47", "type": "Fuzil automático", "damage": 36.0, "velocity": 720.0,
+	{"id": "vk9", "rig": "ak", "hands": {"r": [0.38, 0.15, 0.0, "y"], "l": [0.68, 0.32, 0.0, "z"]}, "model": "AK-47", "ads_y": 0.86, "ads_z": 0.60, "name": "AK-47", "type": "Fuzil automático", "damage": 36.0, "velocity": 720.0,
 	 "mass": 0.0040, "cd": 0.30, "cal": 0.0057, "mag": 30, "reserve": 180, "cycle": 0.09, "reload": 2.1,
 	 "auto": true, "pellets": 1, "spread": 0.0, "acc": 0.0015, "hip": 0.02, "zoom": [2.0],
 	 "recoil": 0.55, "sway": 0.5, "pen": 0, "sound": "smg", "len": 0.8, "scope_overlay": false},

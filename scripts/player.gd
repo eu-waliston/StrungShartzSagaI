@@ -12,8 +12,8 @@ const RigHands = preload("res://scripts/rig_hands.gd")
 ## ---- Visual em 1ª pessoa (mãos animadas do addon fps-hands) -----------------------------
 ## Para ajustar o "tamanho" e a "distância" das armas, mexa só nestes valores:
 const RIG_ON := true                              # false = volta aos braços antigos feitos em código
-const RIG_SCALE := 0.54                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
-const RIG_HIP := Vector3(0.08, -0.34, -0.30)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
+const RIG_SCALE := 0.48                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
+const RIG_HIP := Vector3(0.02, -0.30, -0.28)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
 const THROW_ANIM := 0.5                           # duração da animação do arremesso (s)
 
 class Hitbox extends StaticBody3D:
@@ -177,9 +177,14 @@ func _build_viewmodel() -> void:
 	if rig:
 		vm.scale = Vector3.ONE * RIG_SCALE
 		rig_hip = RIG_HIP * RIG_SCALE
-		var sp := Vector3(gb.get_center().x, gb.end.y, gb.position.z + gb.size.z * 0.6)   # topo da arma = linha de mira
-		var spv: Vector3 = vm.global_transform.affine_inverse() * (gm.global_transform * sp)
-		rig_ads = Vector3(-spv.x * RIG_SCALE, -spv.y * RIG_SCALE - 0.004, rig_hip.z)
+		# Usa um ponto de mira calibrável por arma, no espaço local do modelo.
+		# spv já está no espaço local do viewmodel: não multiplicar RIG_SCALE novamente.
+		var ads_y := float(w.get("ads_y", 0.88))
+		var ads_z := float(w.get("ads_z", 0.62))
+		var sp := Vector3(gb.get_center().x, gb.position.y + gb.size.y * ads_y,
+			gb.position.z + gb.size.z * ads_z)
+		var spv: Vector3 = vm.global_transform.affine_inverse() * gm.to_global(sp)
+		rig_ads = Vector3(-spv.x, -spv.y, rig_hip.z)
 		rig.restart("take")
 	else:
 		vm.add_child(gm)

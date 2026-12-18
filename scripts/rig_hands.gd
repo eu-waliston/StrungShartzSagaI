@@ -96,21 +96,21 @@ func can_fit() -> bool:
 ## nudge: ajuste fino em unidades do rig (weapons.gd: "rig_off").
 func fit_gun(gm: Node3D, gb: AABB, h_r: Vector3, h_l: Vector3, nudge := Vector3.ZERO) -> void:
 	var pr := _bone_in(base, palm_r)
-	var k := rig_len / maxf(gb.size.z, 0.05)               # mesmo comprimento da arma de exemplo
+	var k := rig_len / maxf(gb.size.z, 0.05)               # escala inicial baseada no comprimento do rig
 	var dg := h_r.distance_to(h_l)
 	var two := dg > 0.18 and palm_l >= 0                   # arma de duas mãos
 	var rot := Basis(Vector3.UP, PI)                       # cano do rig aponta para +Z
 	var pl := Vector3.ZERO
 	if two:
 		pl = _bone_in(base, palm_l)
-		k = clampf(pr.distance_to(pl) / dg, k * 0.75, k * 1.3)
-		# gira a arma para a linha entre as duas empunhaduras coincidir com a linha entre as palmas
+		# Ajusta a escala pela distância real entre os dois pontos de empunhadura.
+		# O limite antigo deixava uma das mãos fora do lugar em armas com proporções diferentes.
+		k = pr.distance_to(pl) / maxf(dg, 0.001)
+		# Sempre alinha os dois eixos; ignorar rotações maiores deixava a arma atravessada nas mãos.
 		var vg := rot * (h_l - h_r)
 		var vr := pl - pr
 		if vg.length() > 0.001 and vr.length() > 0.001:
-			var q := Quaternion(vg.normalized(), vr.normalized())
-			if q.get_angle() < 0.6:
-				rot = Basis(q) * rot
+			rot = Basis(Quaternion(vg.normalized(), vr.normalized())) * rot
 	var bs := rot * k
 	var t := pr - bs * h_r
 	if two:
