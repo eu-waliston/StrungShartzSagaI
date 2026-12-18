@@ -349,7 +349,7 @@ func _start_wave() -> void:
 	var diff: Dictionary = Game.difficulty_config()
 	to_spawn = mini(int(diff["spawn_base"]) + w * int(diff["spawn_per_wave"]), int(diff["spawn_cap"]))
 	max_alive = mini(int(diff["alive_base"]) + int(w * float(diff["alive_per_wave"])), int(diff["alive_cap"]))
-	interval = maxf(0.35, (2.4 - w * 0.17) * float(diff["interval_mult"]))
+	interval = maxf(0.6 * float(diff["interval_mult"]), (2.4 - w * 0.17) * float(diff["interval_mult"]))
 	var a := randf() * TAU
 	ballistics.wind = Vector3(cos(a), 0.0, sin(a)) * randf_range(0.5, minf(3.0 + w * 1.1, 11.0))
 	if w > 1: player.resupply()
