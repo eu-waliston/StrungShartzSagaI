@@ -20,10 +20,21 @@ var playback: AnimationNodeStateMachinePlayback
 var state_machine: AnimationNodeStateMachine
 var weapon_group: Node3D
 var weapon_socket: Node3D
-var right_palm := -1
-var left_palm := -1
+var right_arm_bone := -1
+var right_elbow_bone := -1
+var right_wrist_bone := -1
+var left_arm_bone := -1
+var left_elbow_bone := -1
+var left_wrist_bone := -1
 var right_hand_anchor: BoneAttachment3D
 var left_hand_anchor: BoneAttachment3D
+var right_grip_target: Node3D
+var left_grip_target: Node3D
+var right_elbow_pole: Node3D
+var left_elbow_pole: Node3D
+var right_arm_ik: TwoBoneIK3D
+var left_arm_ik: TwoBoneIK3D
+var _use_support_hand := true
 var reference_length := 0.5
 var last_fit_ratio := 1.0
 
@@ -68,23 +79,20 @@ func enter(parent: Node3D) -> bool:
 	root.position = Vector3.ZERO
 	parent.add_child(root)
 
-	var right_wrist := -1
-	var left_wrist := -1
 	for bone_index in range(skeleton.get_bone_count()):
 		var bone_name := skeleton.get_bone_name(bone_index)
-		if bone_name.begins_with("R_palm"):
-			right_palm = bone_index
-		elif bone_name.begins_with("L_palm"):
-			left_palm = bone_index
+		if bone_name.begins_with("R_arm"):
+			right_arm_bone = bone_index
+		elif bone_name.begins_with("R_elbow"):
+			right_elbow_bone = bone_index
 		elif bone_name.begins_with("R_wrist"):
-			right_wrist = bone_index
+			right_wrist_bone = bone_index
+		elif bone_name.begins_with("L_arm"):
+			left_arm_bone = bone_index
+		elif bone_name.begins_with("L_elbow"):
+			left_elbow_bone = bone_index
 		elif bone_name.begins_with("L_wrist"):
-			left_wrist = bone_index
-
-	if right_palm < 0:
-		right_palm = right_wrist
-	if left_palm < 0:
-		left_palm = left_wrist
+			left_wrist_bone = bone_index
 
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
@@ -107,9 +115,11 @@ func enter(parent: Node3D) -> bool:
 	if playback != null:
 		playback.start("idle", true)
 	animation_tree.advance(0.02)
+	skeleton.force_update_all_bone_transforms()
 	_create_hand_anchors()
+	_create_arm_ik()
 
-	return right_palm >= 0 and playback != null and state_machine != null
+	return right_wrist_bone >= 0 and playback != null and state_machine != null
 
 
 func is_ready_to_fit() -> bool:
@@ -117,7 +127,7 @@ func is_ready_to_fit() -> bool:
 		root != null
 		and skeleton != null
 		and weapon_socket != null
-		and right_palm >= 0
+		and right_wrist_bone >= 0
 		and right_hand_anchor != null
 		and is_instance_valid(right_hand_anchor)
 		and playback != null
@@ -125,28 +135,120 @@ func is_ready_to_fit() -> bool:
 
 
 func _create_hand_anchors() -> void:
-	if right_palm >= 0:
+	# Wrist is the root of the whole hand. The palm bone is only a child branch
+	# (ring/pinky), so anchoring the weapon to it offsets the entire hand.
+	if right_wrist_bone >= 0:
 		right_hand_anchor = BoneAttachment3D.new()
-		right_hand_anchor.name = "RuntimeRightHandAnchor"
-		right_hand_anchor.bone_idx = right_palm
+		right_hand_anchor.name = "RuntimeRightWristAnchor"
+		right_hand_anchor.bone_idx = right_wrist_bone
 		skeleton.add_child(right_hand_anchor)
-		right_hand_anchor.on_skeleton_update()
-		right_hand_anchor.force_update_transform()
 
-	if left_palm >= 0:
+	if left_wrist_bone >= 0:
 		left_hand_anchor = BoneAttachment3D.new()
-		left_hand_anchor.name = "RuntimeLeftHandAnchor"
-		left_hand_anchor.bone_idx = left_palm
+		left_hand_anchor.name = "RuntimeLeftWristAnchor"
+		left_hand_anchor.bone_idx = left_wrist_bone
 		skeleton.add_child(left_hand_anchor)
-		left_hand_anchor.on_skeleton_update()
+
+	if right_hand_anchor != null:
+		right_hand_anchor.force_update_transform()
+	if left_hand_anchor != null:
 		left_hand_anchor.force_update_transform()
+
+
+func _create_arm_ik() -> void:
+	right_grip_target = Node3D.new()
+	right_grip_target.name = "RightGripTarget"
+	skeleton.add_child(right_grip_target)
+	right_elbow_pole = Node3D.new()
+	right_elbow_pole.name = "RightElbowPole"
+	skeleton.add_child(right_elbow_pole)
+
+	if right_arm_bone >= 0 and right_elbow_bone >= 0 and right_wrist_bone >= 0:
+		right_arm_ik = _make_arm_ik(
+			"RightArmGripIK",
+			right_arm_bone,
+			right_elbow_bone,
+			right_wrist_bone,
+			right_grip_target,
+			right_elbow_pole
+		)
+
+	if left_wrist_bone >= 0:
+		left_grip_target = Node3D.new()
+		left_grip_target.name = "LeftGripTarget"
+		skeleton.add_child(left_grip_target)
+		left_elbow_pole = Node3D.new()
+		left_elbow_pole.name = "LeftElbowPole"
+		skeleton.add_child(left_elbow_pole)
+
+	if left_arm_bone >= 0 and left_elbow_bone >= 0 and left_wrist_bone >= 0:
+		left_arm_ik = _make_arm_ik(
+			"LeftArmGripIK",
+			left_arm_bone,
+			left_elbow_bone,
+			left_wrist_bone,
+			left_grip_target,
+			left_elbow_pole
+		)
+
+	_update_elbow_pole(right_elbow_pole, right_arm_bone, right_elbow_bone, right_wrist_bone)
+	_update_elbow_pole(left_elbow_pole, left_arm_bone, left_elbow_bone, left_wrist_bone)
+
+
+func _make_arm_ik(
+	ik_name: String,
+	root_bone: int,
+	middle_bone: int,
+	end_bone: int,
+	target: Node3D,
+	pole: Node3D
+) -> TwoBoneIK3D:
+	var ik := TwoBoneIK3D.new()
+	ik.name = ik_name
+	skeleton.add_child(ik)
+	ik.set_setting_count(1)
+	ik.set_root_bone(0, root_bone)
+	ik.set_middle_bone(0, middle_bone)
+	ik.set_end_bone(0, end_bone)
+	ik.set_target_node(0, ik.get_path_to(target))
+	ik.set_pole_node(0, ik.get_path_to(pole))
+	ik.influence = 0.0
+	return ik
+
+
+func _update_elbow_pole(pole: Node3D, root_bone: int, middle_bone: int, end_bone: int) -> void:
+	if pole == null or root_bone < 0 or middle_bone < 0 or end_bone < 0:
+		return
+	var root_position := skeleton.get_bone_global_pose(root_bone).origin
+	var elbow_position := skeleton.get_bone_global_pose(middle_bone).origin
+	var wrist_position := skeleton.get_bone_global_pose(end_bone).origin
+	var axis := wrist_position - root_position
+	if axis.length_squared() <= 0.000001:
+		return
+	axis = axis.normalized()
+	var projected_elbow := root_position + axis * (elbow_position - root_position).dot(axis)
+	var bend_direction := elbow_position - projected_elbow
+	if bend_direction.length_squared() <= 0.000001:
+		bend_direction = Vector3.UP
+	pole.position = elbow_position + bend_direction.normalized() * 0.25
+
+
+func _set_grip_ik_enabled(enabled: bool) -> void:
+	if right_arm_ik != null:
+		right_arm_ik.influence = 1.0 if enabled else 0.0
+	if left_arm_ik != null:
+		left_arm_ik.influence = 1.0 if enabled and _use_support_hand else 0.0
+
+
+func set_grip_ik_enabled(enabled: bool) -> void:
+	_set_grip_ik_enabled(enabled)
 
 
 func _bone_transform_in(space: Node3D, bone_index: int) -> Transform3D:
 	var anchor: BoneAttachment3D
-	if bone_index == right_palm:
+	if bone_index == right_wrist_bone:
 		anchor = right_hand_anchor
-	elif bone_index == left_palm:
+	elif bone_index == left_wrist_bone:
 		anchor = left_hand_anchor
 
 	if anchor != null and is_instance_valid(anchor):
@@ -179,7 +281,7 @@ func fit_weapon(
 		push_warning("A arma não possui limites válidos para encaixe.")
 		return false
 
-	var right_hand := _bone_transform_in(weapon_socket, right_palm)
+	var right_hand := _bone_transform_in(weapon_socket, right_wrist_bone)
 	var right_hand_position := right_hand.origin
 	var rotation_basis := Basis(Vector3.UP, PI)
 
@@ -188,8 +290,8 @@ func fit_weapon(
 	var scale_factor := _reference_scale(weapon_bounds)
 
 	var left_hand_position := Vector3.ZERO
-	if use_support_hand and left_palm >= 0 and left_hand_anchor != null:
-		var left_hand := _bone_transform_in(weapon_socket, left_palm)
+	if use_support_hand and left_wrist_bone >= 0 and left_hand_anchor != null:
+		var left_hand := _bone_transform_in(weapon_socket, left_wrist_bone)
 		left_hand_position = left_hand.origin
 		var grip_span := left_grip - right_grip
 		var palm_span := left_hand_position - right_hand_position
@@ -228,9 +330,6 @@ func fit_weapon(
 	# Calcula a translação pelos dois pontos. A média distribui eventual erro
 	# residual sem deformar a escala nem privilegiar um anchor arbitrariamente.
 	var translation := right_hand_position - scaled_basis * right_grip
-	if use_support_hand and left_palm >= 0 and left_hand_anchor != null:
-		var support_translation := left_hand_position - scaled_basis * left_grip
-		translation = translation.lerp(support_translation, 0.5)
 	translation += grip_offset
 
 	if weapon_root.get_parent() != weapon_socket:
@@ -239,10 +338,24 @@ func fit_weapon(
 		else:
 			weapon_socket.add_child(weapon_root)
 	weapon_root.transform = Transform3D(scaled_basis, translation)
+
+	# IK moves the complete arm chain so the animated wrist ends at the actual
+	# weapon grip marker. Finger curl remains driven by the original FPS Hands clip.
+	_set_target_from_weapon(right_grip_target, weapon_root, right_grip)
+	_set_target_from_weapon(left_grip_target, weapon_root, left_grip)
+	_use_support_hand = use_support_hand
+	_set_grip_ik_enabled(true)
 	return true
 
+
+func _set_target_from_weapon(target: Node3D, weapon_root: Node3D, grip_point: Vector3) -> void:
+	if target == null or weapon_root == null:
+		return
+	var grip_in_skeleton := skeleton.global_transform.affine_inverse() * weapon_root.to_global(grip_point)
+	target.position = grip_in_skeleton
+
 func hold(item: Node3D) -> void:
-	if item == null or root == null or weapon_group == null or right_palm < 0:
+	if item == null or root == null or weapon_group == null or right_wrist_bone < 0:
 		return
 	var reference := root.get_parent() as Node3D
 	if reference == null:
@@ -258,7 +371,7 @@ func hold(item: Node3D) -> void:
 			weapon_group.add_child(item)
 
 	item.scale = Vector3.ONE / maxf(absf(group_scale), 0.0001)
-	item.position = _bone_position_in(weapon_group, right_palm)
+	item.position = _bone_position_in(weapon_group, right_wrist_bone)
 	item.rotation = Vector3.ZERO
 
 
@@ -277,6 +390,7 @@ func restart(state: String) -> void:
 
 
 func reload(has_rounds: bool) -> void:
+	_set_grip_ik_enabled(false)
 	if has_rounds and state_machine != null and state_machine.has_node("reload_full"):
 		play("reload_full")
 	else:
