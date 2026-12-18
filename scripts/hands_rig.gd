@@ -151,9 +151,12 @@ func fit_weapon(
 			if current_up.length() > 0.001 and desired_up.length() > 0.001:
 				rotation_basis = Basis(axis, current_up.signed_angle_to(desired_up, axis)) * rotation_basis
 
-			# A distância entre palmas só altera a escala dentro de uma faixa segura.
+			# As duas empunhaduras precisam coincidir com as duas palmas.
+			# Limitar a escala perto do tamanho de referência deixava uma das mãos
+			# fora do ponto de apoio em armas cujo grip_span difere do rifle demo.
 			var hand_fit_scale := palm_span.length() / grip_span.length()
-			scale_factor = clampf(hand_fit_scale, scale_factor * 0.8, scale_factor * 1.25)
+			if hand_fit_scale > 0.001:
+				scale_factor = hand_fit_scale
 
 	scale_factor = maxf(scale_factor * maxf(scale_multiplier, 0.01), 0.001)
 	last_fit_ratio = scale_factor / maxf(_reference_scale(weapon_bounds), 0.001)
