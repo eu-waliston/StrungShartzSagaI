@@ -435,6 +435,8 @@ func _update_reload(delta: float) -> void:
 		mags[cur] += take
 		reserve[cur] -= take
 		reloading = false
+		if rig != null:
+			rig.set_grip_ik_enabled(true)
 		Game.play_ui("bolt")
 
 func _fire() -> void:
