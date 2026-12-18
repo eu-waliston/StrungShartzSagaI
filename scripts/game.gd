@@ -16,9 +16,30 @@ signal screen_flash(amount: float)
 const SAVE_PATH := "user://strungshartz.cfg"
 
 var settings := {
-	"sens": 0.12, "fov": 72.0, "volume": 0.8, "quality": 1, "time": 1,
+	"sens": 0.12, "fov": 72.0, "volume": 0.8, "quality": 1, "time": 1, "difficulty": 1,
 	"killcam": true, "invert": false, "shake": true, "minimap": true,
 }
+
+const DIFFICULTIES := [
+	{"name": "FÁCIL", "alive_base": 4, "alive_per_wave": 1.0, "alive_cap": 12,
+		"spawn_base": 8, "spawn_per_wave": 3, "spawn_cap": 45, "interval_mult": 1.25,
+		"hp_mult": 0.85, "speed_mult": 0.90, "damage_mult": 0.75, "aim_mult": 1.15},
+	{"name": "NORMAL", "alive_base": 6, "alive_per_wave": 1.6, "alive_cap": 26,
+		"spawn_base": 10, "spawn_per_wave": 5, "spawn_cap": 80, "interval_mult": 1.0,
+		"hp_mult": 1.0, "speed_mult": 1.0, "damage_mult": 1.0, "aim_mult": 1.0},
+	{"name": "ELITE", "alive_base": 9, "alive_per_wave": 2.0, "alive_cap": 32,
+		"spawn_base": 14, "spawn_per_wave": 7, "spawn_cap": 100, "interval_mult": 0.82,
+		"hp_mult": 1.15, "speed_mult": 1.08, "damage_mult": 1.15, "aim_mult": 0.88},
+	{"name": "MORTAL", "alive_base": 12, "alive_per_wave": 2.4, "alive_cap": 40,
+		"spawn_base": 18, "spawn_per_wave": 9, "spawn_cap": 120, "interval_mult": 0.68,
+		"hp_mult": 1.30, "speed_mult": 1.15, "damage_mult": 1.30, "aim_mult": 0.72},
+]
+
+func difficulty_config() -> Dictionary:
+	return DIFFICULTIES[clampi(int(settings.get("difficulty", 1)), 0, DIFFICULTIES.size() - 1)]
+
+func difficulty_name() -> String:
+	return str(difficulty_config()["name"])
 var high_score := 0
 var high_wave := 0
 var score := 0
@@ -251,6 +272,7 @@ func build_options(on_back: Callable) -> Control:
 	_add_slider(v, "Sensibilidade", 0.02, 0.5, 0.01, "sens")
 	_add_slider(v, "Campo de visão (FOV)", 55.0, 100.0, 1.0, "fov")
 	_add_slider(v, "Volume geral", 0.0, 1.0, 0.05, "volume")
+	_add_choice(v, "Dificuldade", ["Fácil", "Normal", "Elite", "Mortal"], "difficulty")
 	_add_choice(v, "Qualidade gráfica", ["Baixa", "Média", "Alta"], "quality")
 	_add_choice(v, "Hora do dia (próx. partida)", ["Amanhecer", "Meio-dia", "Entardecer"], "time")
 	_add_check(v, "Minimapa (radar de inimigos)", "minimap")
