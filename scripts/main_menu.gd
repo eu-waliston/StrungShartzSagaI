@@ -11,52 +11,51 @@ func _ready() -> void:
 	theme = Game.theme
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var bg := TextureRect.new()
-	var gt := GradientTexture2D.new()
-	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(0.1, 0.12, 0.08), Color(0.02, 0.02, 0.02)])
-	gt.gradient = g
-	gt.fill_from = Vector2(0.3, 0.0)
-	gt.fill_to = Vector2(0.7, 1.0)
-	gt.width = 128; gt.height = 128
-	bg.texture = gt
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	var tex: Texture2D = null
+	if ResourceLoader.exists("res://assets/ui/main_menu_bg.png"):
+		tex = load("res://assets/ui/main_menu_bg.png") as Texture2D
+	if tex != null:                                      # arte de capa (já traz o logo STRUNGSHARTZ SAGA I)
+		bg.texture = tex
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	else:                                                # reserva: fundo em degradê
+		var gt := GradientTexture2D.new()
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(0.1, 0.12, 0.08), Color(0.02, 0.02, 0.02)])
+		gt.gradient = g
+		gt.fill_from = Vector2(0.3, 0.0)
+		gt.fill_to = Vector2(0.7, 1.0)
+		gt.width = 128; gt.height = 128
+		bg.texture = gt
+		bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var deco := Control.new()
-	deco.set_anchors_preset(Control.PRESET_FULL_RECT)
-	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	deco.draw.connect(_draw_deco.bind(deco))
-	add_child(deco)
-	_deco = deco
 	var m := MarginContainer.new()
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
-	m.add_theme_constant_override("margin_left", 80)
-	m.add_theme_constant_override("margin_top", 70)
+	m.add_theme_constant_override("margin_left", 40)
+	m.add_theme_constant_override("margin_bottom", 36)
+	m.add_theme_constant_override("margin_top", 0)
 	add_child(m)
+	var pc := PanelContainer.new()                       # painel escuro translúcido atrás dos botões
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.03, 0.02, 0.62)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(14)
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pc.size_flags_vertical = Control.SIZE_SHRINK_END
+	m.add_child(pc)
 	main_box = VBoxContainer.new()
-	main_box.add_theme_constant_override("separation", 12)
-	main_box.custom_minimum_size.x = 340
-	main_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	m.add_child(main_box)
-	var t1 := Label.new()
-	t1.text = "STRUNGSHARTZ"
-	t1.add_theme_font_size_override("font_size", 72)
-	t1.add_theme_color_override("font_color", Color(0.86, 0.68, 0.25))
-	main_box.add_child(t1)
-	var t2 := Label.new()
-	t2.text = "S  A  G  A    I"
-	t2.add_theme_font_size_override("font_size", 34)
-	t2.add_theme_color_override("font_color", Color(0.75, 0.75, 0.7))
-	main_box.add_child(t2)
-	var sp := Control.new()
-	sp.custom_minimum_size.y = 30
-	main_box.add_child(sp)
+	main_box.add_theme_constant_override("separation", 10)
+	main_box.custom_minimum_size.x = 220
+	pc.add_child(main_box)
 	_btn("Jogar", func() -> void: Game.start_game())
 	_btn("Como jogar", func() -> void: _show(help))
 	_btn("Opções", func() -> void: _show(options))
 	_btn("Sair", func() -> void: get_tree().quit())
 	var hs := Label.new()
-	hs.text = "\nRecorde: %d pontos   |   Melhor onda: %d" % [Game.high_score, Game.high_wave]
+	hs.text = "Recorde: %d pontos\nMelhor onda: %d" % [Game.high_score, Game.high_wave]
+	hs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	main_box.add_child(hs)
 	options = Game.build_options(func() -> void: _show(null))
 	options.set_anchors_preset(Control.PRESET_CENTER)
@@ -73,7 +72,7 @@ func _btn(text: String, cb: Callable) -> void:
 	main_box.add_child(b)
 
 func _show(panel: Control) -> void:
-	main_box.visible = panel == null
+	main_box.get_parent().visible = panel == null
 	options.visible = panel == options
 	help.visible = panel == help
 	if panel:

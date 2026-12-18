@@ -9,3 +9,7 @@ enemies/  Gangster Pixel Character Sprite Sheets Pack (Craftpix, licença gratui
 
 Modelos ainda sem uso no jogo: Flare_Gun (pistola de sinalização).
 Para trocar a aparência de uma arma, edite a chave "model" em scripts/weapons.gd.
+
+../addons/fps-hands  FPS Hands (Bytez) - braços animados em primeira pessoa (rigs AK, SMG, pistola e faca).
+          Texturas reduzidas para 1024 px; sons, scripts e rigs não usados foram removidos. Confira a licença original do pacote.
+ui/main_menu_bg.png  Imagem de capa do menu principal.

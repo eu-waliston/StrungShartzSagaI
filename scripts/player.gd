@@ -4,9 +4,18 @@ const Grenade = preload("res://scripts/grenade.gd")
 const GunModels = preload("res://scripts/gun_models.gd")
 const AssetsLib = preload("res://scripts/assets_lib.gd")
 const Strike = preload("res://scripts/strike.gd")
+const Arms = preload("res://scripts/arms.gd")
+const RigHands = preload("res://scripts/rig_hands.gd")
 ## Jogador parado: mira, sway, respiração, recuo, recarga, troca de armas, granadas.
 
 const YAW_LIMIT := 105.0
+
+## ---- Visual em 1ª pessoa (mãos animadas do addon fps-hands) -----------------------------
+## Para ajustar o "tamanho" e a "distância" das armas, mexa só nestes valores:
+const RIG_ON := true                              # false = volta aos braços antigos feitos em código
+const RIG_SCALE := 0.60                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
+const RIG_HIP := Vector3(0.10, -0.40, -0.26)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
+const THROW_ANIM := 0.5                           # duração da animação do arremesso (s)
 
 class Hitbox extends StaticBody3D:
 	var player
@@ -87,14 +96,39 @@ func _ready() -> void:
 	Game.shake.connect(func(a: float) -> void: trauma = minf(1.0, trauma + a))
 	Game.suppressed.connect(func(a: float) -> void: suppress = minf(1.0, suppress + a))
 	_build_viewmodel()
+	_build_throw_hand()
 	_calc_marks()
 
 # ---------------------------------------------------------------- viewmodel
 var sight_h := 0.07
 var flash: MeshInstance3D
+var arm_r: Node3D
+var arm_l: Node3D
+var hand_r := Vector3.ZERO
+var hand_l := Vector3.ZERO
+var elbow_r := Vector3.ZERO
+var elbow_l := Vector3.ZERO
+var thr: Node3D
+var rig                                   # RigHands (mãos animadas) ou null
+var gun_node: Node3D
+var muzzle_gm := Vector3.ZERO
+var rig_hip := Vector3.ZERO
+var rig_ads := Vector3.ZERO
+var thr_rig                               # RigHands do arremesso (rig da faca) ou null
+var thr_arm: Node3D
+var thr_held: Node3D
+var throw_t := 0.0
+var last_charge := 0.0
+const HAND_REST := Vector3(0.36, -0.30, -0.78)       # mão do arremesso (espaço local, escala 0.55)
+
+func _hand_point(gb: AABB, d: Array) -> Vector3:
+	return Vector3(gb.get_center().x + float(d[2]), gb.position.y + gb.size.y * float(d[1]),
+		gb.end.z - gb.size.z * float(d[0]))
 
 func _build_viewmodel() -> void:
 	if vm: vm.queue_free()
+	rig = null
+	gun_node = null
 	vm = Node3D.new()
 	cam.add_child(vm)
 	var w := weapon()
@@ -123,8 +157,35 @@ func _build_viewmodel() -> void:
 		gm = GunModels.build(w["id"])
 		muzzle = gm.get_meta("muzzle")
 		sight_h = gm.get_meta("sight")
-	vm.add_child(gm)
-	vm.scale = Vector3.ONE * 0.55
+	var gb := AssetsLib.bounds(gm)
+	var hd: Dictionary = w.get("hands", {"r": [0.35, 0.2, 0.0, "y"], "l": [0.65, 0.3, 0.0, "z"]})
+	hand_r = _hand_point(gb, hd["r"])
+	hand_l = _hand_point(gb, hd["l"])
+	# ---- mãos novas: braços animados do addon, com a arma do jogo encaixada
+	if RIG_ON:
+		var r = RigHands.new()
+		if r.setup(str(w.get("rig", "ak"))):
+			var holder := Node3D.new()
+			holder.rotation.y = PI                          # o rig do addon olha para +Z
+			vm.add_child(holder)
+			if r.enter(holder) and r.can_fit():
+				r.fit_gun(gm, gb, hand_r, hand_l, w.get("rig_off", Vector3.ZERO))
+				rig = r
+				gun_node = gm
+			else:
+				holder.queue_free()
+				if r.root and not r.root.is_inside_tree(): r.root.free()
+	if rig:
+		vm.scale = Vector3.ONE * RIG_SCALE
+		rig_hip = RIG_HIP * RIG_SCALE
+		var sp := Vector3(gb.get_center().x, gb.end.y, gb.position.z + gb.size.z * 0.6)   # topo da arma = linha de mira
+		var spv: Vector3 = vm.global_transform.affine_inverse() * (gm.global_transform * sp)
+		rig_ads = Vector3(-spv.x * RIG_SCALE, -spv.y * RIG_SCALE - 0.004, rig_hip.z)
+		rig.restart("take")
+	else:
+		vm.add_child(gm)
+		vm.scale = Vector3.ONE * 0.55
+	muzzle_gm = muzzle
 	muzzle_light = OmniLight3D.new()
 	muzzle_light.light_color = Color(1.0, 0.75, 0.4)
 	muzzle_light.omni_range = 10.0
@@ -143,8 +204,61 @@ func _build_viewmodel() -> void:
 	flash.position = muzzle + Vector3(0, 0, -0.05)
 	flash.visible = false
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	vm.add_child(flash)
-	vm.position = Vector3(0.17, -0.17, -0.38)
+	(gm if rig else vm).add_child(flash)
+	vm.position = rig_hip if rig else Vector3(0.14, -0.15, -0.42)
+	if rig:
+		return
+	# ---- reserva: braços e luvas feitos em código
+	var fs := 0.72 if gb.size.z < 0.4 else 1.0          # pistolas: punho menor para mostrar a arma
+	arm_r = Arms.make_arm(false, hd["r"][3], fs)
+	arm_l = Arms.make_arm(true, hd["l"][3], fs)
+	vm.add_child(arm_r)
+	vm.add_child(arm_l)
+	elbow_r = hand_r + (Vector3(0.17, -0.32, 0.55) if gb.size.z < 0.4 else Vector3(0.10, -0.32, 0.55))
+	elbow_l = hand_l + (Vector3(-0.14, -0.30, 0.52) if gb.size.z < 0.4 else Vector3(-0.22, -0.28, 0.56))
+	Arms.place(arm_r, hand_r, elbow_r)
+	Arms.place(arm_l, hand_l, elbow_l)
+
+func _build_throw_hand() -> void:
+	thr = Node3D.new()
+	thr.scale = Vector3.ONE * 0.55
+	cam.add_child(thr)
+	if RIG_ON:
+		var holder := Node3D.new()
+		holder.rotation.y = PI
+		thr.add_child(holder)
+		var r = RigHands.new()
+		if r.setup("knife") and r.enter(holder):
+			thr_rig = r
+			thr.scale = Vector3.ONE * RIG_SCALE
+			thr.position = RIG_HIP * RIG_SCALE
+		else:
+			holder.queue_free()
+			if r.root and not r.root.is_inside_tree(): r.root.free()
+	if thr_rig == null:
+		thr_arm = Arms.make_arm(false, "y")
+		thr.add_child(thr_arm)
+	thr.visible = false
+
+func _set_held() -> void:
+	if thr_held: thr_held.queue_free()
+	var k: String = gren_kinds[gren_i]
+	var info: Dictionary = Grenade.KINDS[k]
+	thr_held = Node3D.new()
+	var sc_mul := 0.8 if thr_rig else 0.7
+	if AssetsLib.has_gun(info["model"]):
+		var m := AssetsLib.gun(info["model"])
+		var sc := float(info["scale"]) * sc_mul
+		m.scale = Vector3.ONE * sc
+		var ab := AssetsLib.bounds(m)
+		m.position = -(ab.position + ab.size * 0.5) * sc
+		thr_held.add_child(m)
+	if thr_rig:
+		thr_rig.hold(thr_held)                      # na palma da mão direita do rig
+	else:
+		thr_arm.add_child(thr_held)
+		thr_held.position = Vector3(0.0, 0.07, -0.02)
+		thr_held.rotation_degrees = Vector3(0, 0, 0)
 
 func _calc_marks() -> void:
 	drop_marks.clear()
@@ -225,9 +339,14 @@ func _handle_input(delta: float) -> void:
 		_ultimate()
 	if Input.is_action_just_pressed("grenade") and int(gren_counts[gren_kinds[gren_i]]) > 0 and gren_cd <= 0.0:
 		charge = 0.0
+		_set_held()
+		if thr_rig: thr_rig.restart("take")
 	if charge >= 0.0:
 		charge = minf(charge + delta, 1.5)
 		if Input.is_action_just_released("grenade"):
+			throw_t = THROW_ANIM if thr_rig else 0.25
+			last_charge = charge
+			if thr_rig: thr_rig.play("fire")
 			_throw(charge)
 			charge = -1.0
 
@@ -248,6 +367,7 @@ func _start_reload() -> void:
 	reloading = true
 	reload_t = 0.0
 	Game.play_ui("reload")
+	if rig: rig.reload(mags[cur] > 0)
 
 func _update_reload(delta: float) -> void:
 	if not reloading: return
@@ -277,6 +397,7 @@ func _fire() -> void:
 	recoil += float(w["recoil"]) * (0.6 if scoped else 1.0)
 	recoil_yaw += randf_range(-1.0, 1.0) * float(w["recoil"]) * 0.25
 	kick = 1.0
+	if rig: rig.play("fire")
 	muzzle_light.light_energy = 3.0
 	flash.scale = Vector3.ONE * randf_range(0.7, 1.4)
 	Game.play_ui(w["sound"], 0.0, randf_range(0.97, 1.03))
@@ -341,6 +462,7 @@ func _update_camera(delta: float) -> void:
 		yaw + recoil_yaw + sx + randf_range(-1, 1) * sh, 0.0)
 	cam.rotation_degrees.z = randf_range(-1.0, 1.0) * sh * 0.6
 	muzzle_light.light_energy = maxf(0.0, muzzle_light.light_energy - delta * 70.0)
+	if rig and gun_node: muzzle_light.global_position = gun_node.to_global(muzzle_gm)
 	flash.visible = muzzle_light.light_energy > 1.2
 
 func scope_overlay_on() -> bool:
@@ -348,18 +470,64 @@ func scope_overlay_on() -> bool:
 
 func _update_viewmodel(delta: float) -> void:
 	var w := weapon()
-	vm.visible = not scope_overlay_on()
-	var target := Vector3(0.17, -0.17, -0.38)
-	if scoped: target = Vector3(0.0, -sight_h * 0.6, -0.32)
+	var throwing := charge >= 0.0 or throw_t > 0.0
+	vm.visible = not scope_overlay_on() and not throwing
+	var target := Vector3(0.14, -0.15, -0.42)
+	if rig: target = rig_hip
+	if scoped: target = rig_ads if rig else Vector3(0.0, -sight_h * 0.55, -0.34)
 	var rl := 0.0
-	if reloading: rl = sin(reload_t / float(w["reload"]) * PI)
-	if switch_t > 0.0: rl = maxf(rl, switch_t / 0.45)
-	target += Vector3(0, -0.14 * rl, 0.06 * rl)
+	if reloading and rig == null: rl = sin(reload_t / float(w["reload"]) * PI)   # com mãos novas a recarga já é animada
+	if switch_t > 0.0: rl = maxf(rl, switch_t / 0.45 * (0.4 if rig else 1.0))
+	target += Vector3(0, -0.12 * rl, 0.05 * rl)
 	target.z += kick * 0.06
 	target.y += sin(_time * 1.3) * 0.003
 	vm.position = vm.position.lerp(target, 1.0 - exp(-delta * 14.0))
-	vm.rotation = Vector3(kick * 0.08 - 0.7 * rl, 0, 0.3 * rl)
+	vm.rotation = Vector3(kick * (0.05 if rig else 0.08) - 0.6 * rl, 0, 0.25 * rl)
 	kick = lerpf(kick, 0.0, 1.0 - exp(-delta * 12.0))
+	if rig == null and arm_r != null:
+		# ---- animação das mãos (braços feitos em código)
+		var hr := hand_r
+		var hl := hand_l
+		hl += Vector3(0.0, -0.17 * rl, 0.14 * rl)                   # recarga: mão esquerda busca o carregador
+		var cyc := float(w["cycle"])
+		if cooldown > 0.0 and cyc > 0.7:                            # ferrolho / ação de bomba
+			var p := 1.0 - cooldown / cyc
+			var k := sin(clampf((p - 0.12) / 0.7, 0.0, 1.0) * PI)
+			if w["id"] == "s12":
+				hl += Vector3(0.0, 0.0, 0.16 * k)
+			else:
+				hr += Vector3(0.015, 0.04 * k, 0.11 * k)
+		Arms.place(arm_r, hr, elbow_r + (hr - hand_r) * 0.6)
+		Arms.place(arm_l, hl, elbow_l + (hl - hand_l) * 0.6)
+	_update_throw_hand(delta)
+
+func _update_throw_hand(delta: float) -> void:
+	throw_t = maxf(0.0, throw_t - delta)
+	var want := charge >= 0.0 or throw_t > 0.0
+	if thr_rig:
+		# mãos novas: a animação "take" levanta o braço; "fire" faz o arremesso
+		if want and not thr.visible:
+			thr.visible = true
+			thr_rig.restart("take")
+		elif not want and thr.visible:
+			thr.visible = false
+		if thr.visible and thr_held:
+			thr_held.visible = charge >= 0.0 or throw_t > THROW_ANIM - 0.16   # a granada sai da mão no arremesso
+		return
+	thr.visible = want
+	if not thr.visible: return
+	var hp := HAND_REST
+	if charge >= 0.0:
+		var k := clampf(charge / 1.5, 0.0, 1.0)
+		hp = HAND_REST + Vector3(0.10 * k, 0.16 * k, 0.28 * k)       # arma o braço para trás
+		last_charge = charge
+	else:
+		var u := 1.0 - throw_t / 0.25                                # arremesso: braço vai para frente
+		var wind := HAND_REST + Vector3(0.10, 0.16, 0.28) * clampf(last_charge / 1.5, 0.0, 1.0)
+		hp = wind.lerp(HAND_REST + Vector3(-0.14, 0.04, -0.46), u)
+		if thr_held: thr_held.visible = u < 0.35
+	if charge >= 0.0 and thr_held: thr_held.visible = true
+	Arms.place(thr_arm, hp, hp + Vector3(0.22, -0.55, 0.5))
 
 func _rangefind() -> void:
 	var space := get_world_3d().direct_space_state
