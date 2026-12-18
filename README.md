@@ -84,7 +84,7 @@ A cena inicial do projeto é o menu principal.
 
 ## 🧩 Viewmodel: mãos e arsenal 3D
 
-O viewmodel usa um rig de braços PSX animado e modelos de armas Quaternius. A câmera de autoria do GLB fornece o referencial de repouso para alinhar braços e sockets; ela permanece desativada durante o jogo. As mãos cuidam das animações, enquanto cada arma possui um socket visual independente, normalizado pelo comprimento do modelo. Isso evita escalar o personagem para compensar diferenças entre FBX.
+O viewmodel usa um rig de braços PSX animado e modelos de armas Quaternius. O osso camera do esqueleto fornece apenas a altura de referência do rig; sua rotação lateral não é aplicada ao viewmodel FPS. As mãos cuidam das animações, enquanto cada arma possui um socket visual independente, normalizado pelo comprimento do modelo. Isso evita escalar o personagem para compensar diferenças entre FBX.
 
 Os arquivos binários dos packs são importados localmente com o utilitário incluído:
 
