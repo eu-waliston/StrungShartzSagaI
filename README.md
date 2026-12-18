@@ -15,7 +15,7 @@ O jogo combina mecânicas de sniper, diferentes categorias de armas, balística,
 ## ✨ Principais recursos
 
 - **Combate por ondas:** enfrente grupos de inimigos com diferentes funções e estilos de combate.
-- **Nove armas disponíveis:** rifles, DMR, carabina, pistola, escopeta, arma antimaterial, submetralhadora, metralhadora leve e revólver.
+- **Nove armas disponíveis:** rifles, DMR, carabina, pistola, escopeta, arma antimaterial, submetralhadora, metralhadora leve e pistola de sinalização.
 - **Mecânicas de precisão:** luneta, níveis de zoom, controle da respiração, sway, recuo e dispersão dos disparos.
 - **Balística:** projéteis com trajetória e queda, além de características específicas por arma.
 - **Granadas:** segure o comando para carregar o arremesso e solte para lançar.
@@ -36,7 +36,7 @@ O jogo combina mecânicas de sniper, diferentes categorias de armas, balística,
 | 6 | AX-50 | Antimaterial .50 |
 | 7 | MP-7 | Submetralhadora silenciada |
 | 8 | KR-100 | Metralhadora leve |
-| 9 | Magnum .44 | Revólver |
+| 9 | Flare Gun | Pistola de sinalização |
 
 A AX-50 possui capacidade de atravessar alvos, enquanto cada arma apresenta parâmetros próprios de cadência, recuo, dispersão, munição e zoom.
 
