@@ -1,5 +1,4 @@
 extends Resource
-class_name WeaponViewProfile
 ## Perfil visual individual. Abra o .tres correspondente em resources/viewmodels/
 ## para ajustar cada arma pelo Inspector sem alterar scripts.
 

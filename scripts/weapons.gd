@@ -1,16 +1,16 @@
 extends RefCounted
-## Dados de gameplay. Os ajustes visuais ficam em WeaponViewProfile (.tres),
+## Dados de gameplay. Os ajustes visuais ficam nos recursos .tres,
 ## separados dos atributos de dano, munição, recuo, cadência e balística.
 
-const VIEW_SR44: WeaponViewProfile = preload("res://resources/viewmodels/sr44.tres")
-const VIEW_M81: WeaponViewProfile = preload("res://resources/viewmodels/m81.tres")
-const VIEW_VK9: WeaponViewProfile = preload("res://resources/viewmodels/vk9.tres")
-const VIEW_P9: WeaponViewProfile = preload("res://resources/viewmodels/p9.tres")
-const VIEW_S12: WeaponViewProfile = preload("res://resources/viewmodels/s12.tres")
-const VIEW_AX50: WeaponViewProfile = preload("res://resources/viewmodels/ax50.tres")
-const VIEW_MP7: WeaponViewProfile = preload("res://resources/viewmodels/mp7.tres")
-const VIEW_LMG: WeaponViewProfile = preload("res://resources/viewmodels/lmg.tres")
-const VIEW_MAG44: WeaponViewProfile = preload("res://resources/viewmodels/mag44.tres")
+const VIEW_SR44 = preload("res://resources/viewmodels/sr44.tres")
+const VIEW_M81 = preload("res://resources/viewmodels/m81.tres")
+const VIEW_VK9 = preload("res://resources/viewmodels/vk9.tres")
+const VIEW_P9 = preload("res://resources/viewmodels/p9.tres")
+const VIEW_S12 = preload("res://resources/viewmodels/s12.tres")
+const VIEW_AX50 = preload("res://resources/viewmodels/ax50.tres")
+const VIEW_MP7 = preload("res://resources/viewmodels/mp7.tres")
+const VIEW_LMG = preload("res://resources/viewmodels/lmg.tres")
+const VIEW_MAG44 = preload("res://resources/viewmodels/mag44.tres")
 
 static var list: Array = [
 	{"id": "sr44", "view_profile": VIEW_SR44, "name": "Sniper SR-44", "type": "Rifle de ferrolho", "damage": 170.0, "velocity": 860.0,
