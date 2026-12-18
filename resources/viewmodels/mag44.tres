@@ -4,10 +4,9 @@
 
 [resource]
 script = ExtResource("1")
-model_id = "Luger"
+model_id = "Flare_Gun"
 model_scale = 1.0
 model_rotation_degrees = Vector3(0, 0, 0)
-hide_nodes = PackedStringArray("Clip")
 tint_enabled = false
 rig_kind = "c19"
 grip_mode = 0
