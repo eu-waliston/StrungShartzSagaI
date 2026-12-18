@@ -107,7 +107,6 @@ func enter(parent: Node3D) -> bool:
 	if playback != null:
 		playback.start("idle", true)
 	animation_tree.advance(0.02)
-	skeleton.force_update_all_bone_transforms()
 	_create_hand_anchors()
 
 	return right_palm >= 0 and playback != null and state_machine != null
@@ -123,7 +122,6 @@ func is_ready_to_fit() -> bool:
 		and is_instance_valid(right_hand_anchor)
 		and playback != null
 	)
-
 
 
 func _create_hand_anchors() -> void:
@@ -164,6 +162,7 @@ func _bone_transform_in(space: Node3D, bone_index: int) -> Transform3D:
 
 func _bone_position_in(space: Node3D, bone_index: int) -> Vector3:
 	return _bone_transform_in(space, bone_index).origin
+
 
 func fit_weapon(
 	weapon_root: Node3D,
