@@ -114,7 +114,15 @@ func enter(parent: Node3D) -> bool:
 
 
 func is_ready_to_fit() -> bool:
-	return root != null and skeleton != null and weapon_socket != null and right_palm >= 0 and playback != null
+	return (
+		root != null
+		and skeleton != null
+		and weapon_socket != null
+		and right_palm >= 0
+		and right_hand_anchor != null
+		and is_instance_valid(right_hand_anchor)
+		and playback != null
+	)
 
 
 
