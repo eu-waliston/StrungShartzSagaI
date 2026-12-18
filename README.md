@@ -84,18 +84,27 @@ A cena inicial do projeto é o menu principal.
 
 ## 🧩 Viewmodel: mãos e armas originais
 
-O jogo utiliza os rigs animados originais do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX com materiais PBR de `assets/guns/`. Os rigs de rifles, submetralhadoras, pistolas e faca são selecionados por categoria; a arma visível do jogo é encaixada nos pontos de empunhadura do esqueleto. A arma de demonstração embutida nos rigs fica oculta.
+O jogo utiliza os rigs animados originais do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX com materiais PBR de `assets/guns/`. Um controlador compartilhado atende todas as armas. Ele lê as posições reais das palmas por meio de `BoneAttachment3D`, que acompanha os ossos do `Skeleton3D`, e resolve a pose da arma no espaço do socket do rig. A arma de demonstração embutida nos rigs fica oculta.
+
+O padrão é semântico e comum ao arsenal:
+
+- **Uma mão:** pistolas e armas de empunhadura principal única usam somente o anchor da mão direita.
+- **Duas mãos:** rifles, carabinas, escopetas e submetralhadoras usam a mão direita como empunhadura principal e a esquerda como apoio.
+- **Escala preservada:** o modelo é normalizado pelo tamanho de referência do rig. A distância entre as mãos orienta a arma, mas não estica nem aumenta o modelo para forçar o encaixe.
+- **Eixos corretos:** os anchors dos ossos são convertidos para o espaço do socket, e a correção de roll usa o vetor vertical do mundo convertido para esse mesmo espaço.
 
 O sistema está concentrado em:
 
-- `scripts/hands_rig.gd`: carrega os rigs, controla as animações e encaixa a arma.
-- `scripts/weapon_view_profile.gd`: define os ajustes visuais editáveis.
-- `resources/viewmodels/`: um perfil `.tres` independente por arma.
+- `scripts/hands_rig.gd`: cria anchors de osso, controla as animações e calcula a transformação comum de encaixe.
+- `scripts/weapon_view_profile.gd`: define o modo de empunhadura e os ajustes visuais editáveis.
+- `resources/viewmodels/`: um perfil `.tres` por arma, com anchors no mesmo padrão de coordenadas.
 - `scripts/assets_lib.gd`: carrega os FBX originais e materiais PBR.
 
-### Ajustar pelo Inspector
+### Padrão dos anchors
 
-Abra `resources/viewmodels/` no FileSystem do Godot e selecione, por exemplo, `vk9.tres`. No Inspector, altere escala, pontos de empunhadura, offset do encaixe, posição hip-fire, rotação e referência ADS. Cada arma tem seu próprio perfil, então o ajuste de uma não desloca as outras.
+Nos perfis, `right_grip` e `left_grip` usam a mesma convenção: **X** é a profundidade ao longo da arma (0 = coronha, 1 = cano), **Y** é a altura (0 = parte inferior, 1 = topo) e **Z** é um pequeno ajuste lateral em metros. `grip_mode` define se a mão de apoio participa do alinhamento. `grip_scale_multiplier` serve apenas para corrigir o tamanho visual de uma arma específica; não é usado para compensar a distância entre as mãos.
+
+Abra `resources/viewmodels/` no FileSystem do Godot e selecione, por exemplo, `vk9.tres`. No Inspector, ajuste o modo de empunhadura, os anchors, a escala visual, a posição hip-fire e a referência ADS. A convenção é a mesma para todas as armas.
 
 Dano, munição, cadência, recuo, dispersão e balística continuam separados em `scripts/weapons.gd`. Os assets existentes em `addons/fps-hands/` e `assets/guns/` são usados diretamente; não é necessário importar um novo pacote de mãos ou armas.
 
