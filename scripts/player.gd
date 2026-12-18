@@ -14,6 +14,7 @@ const RigHands = preload("res://scripts/rig_hands.gd")
 const RIG_ON := true                              # false = volta aos braços antigos feitos em código
 const RIG_SCALE := 0.48                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
 const RIG_HIP := Vector3(0.02, -0.30, -0.28)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
+const RIG_CENTER_X := 0.0                         # ajuste fino do centro horizontal da arma na tela (+ = direita)
 const THROW_ANIM := 0.5                           # duração da animação do arremesso (s)
 
 class Hitbox extends StaticBody3D:
@@ -177,6 +178,10 @@ func _build_viewmodel() -> void:
 	if rig:
 		vm.scale = Vector3.ONE * RIG_SCALE
 		rig_hip = RIG_HIP * RIG_SCALE
+		# Centraliza a arma (e as mãos que a seguram) na horizontal: o eixo do cano fica sobre a mira.
+		# O encaixe das mãos deslocava o conjunto para a direita; compensa pelo centro real do modelo.
+		var gc: Vector3 = vm.global_transform.affine_inverse() * gm.to_global(gb.get_center())
+		rig_hip.x = -gc.x * RIG_SCALE + RIG_CENTER_X
 		# Usa um ponto de mira calibrável por arma, no espaço local do modelo.
 		# spv já está no espaço local do viewmodel: não multiplicar RIG_SCALE novamente.
 		var ads_y := float(w.get("ads_y", 0.88))
