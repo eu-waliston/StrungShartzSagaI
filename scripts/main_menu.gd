@@ -97,6 +97,7 @@ func _build_help() -> Control:
 		+ "T – trocar explosivo (frag, M24, bomba, luz, fumaça, molotov, C4, claymore, mina)\n" \
 		+ "F – detonar C4     B – ataque aéreo (1 a cada 5 ondas)\n" \
 		+ "ESC – pausa\n\n" \
+		+ "DIFICULDADE: escolha Fácil, Normal, Elite ou Mortal nas Opções. A quantidade de inimigos ativos e a agressividade aumentam a cada nível.\n\n" \
 		+ "BALÍSTICA: a bala cai com a distância, sofre arrasto e é desviada pelo vento.\n" \
 		+ "Use as marcas 1-2-3-4 da luneta (100/200/300/400 m) e o indicador de vento.\n" \
 		+ "Cabeça = dano x3.5 (capacete reduz). Tábuas finas podem ser atravessadas por rifles.\n" \

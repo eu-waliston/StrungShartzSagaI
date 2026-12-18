@@ -157,6 +157,7 @@ func _draw_hud() -> void:
 	_txt(Vector2(24, 72), "PONTOS  %d" % Game.score, 22)
 	_txt(Vector2(24, 98), "ABATES  %d   HEADSHOTS  %d" % [Game.kills, Game.headshots], 16, Color(0.8, 0.8, 0.8))
 	_txt(Vector2(24, 120), "RECORDE  %d" % Game.high_score, 16, Color(0.7, 0.7, 0.55))
+	_txt(Vector2(24, 142), "DIFICULDADE  %s" % Game.difficulty_name(), 14, Color(0.78, 0.78, 0.68))
 	if Game.settings["minimap"]:
 		_draw_minimap(Vector2(sz.x - 125, 135), 100.0, sz)
 	_draw_wind(Vector2(sz.x - 125, 330))

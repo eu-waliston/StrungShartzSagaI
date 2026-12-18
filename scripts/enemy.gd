@@ -79,8 +79,13 @@ var glint: MeshInstance3D
 
 func setup(t: String) -> void:
 	type = t
-	cfg = TYPES[t]
-	hp = cfg["hp"]
+	cfg = TYPES[t].duplicate(true)
+	var diff: Dictionary = Game.difficulty_config()
+	cfg["hp"] = float(cfg["hp"]) * float(diff["hp_mult"])
+	cfg["speed"] = float(cfg["speed"]) * float(diff["speed_mult"])
+	cfg["dmg"] = float(cfg["dmg"]) * float(diff["damage_mult"])
+	cfg["aim"] = float(cfg["aim"]) * float(diff["aim_mult"])
+	hp = float(cfg["hp"])
 	max_hp = hp
 	var st: Array = cfg["styles"]
 	style = st[randi() % st.size()]
