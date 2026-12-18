@@ -22,6 +22,8 @@ var weapon_group: Node3D
 var weapon_socket: Node3D
 var right_palm := -1
 var left_palm := -1
+var right_hand_anchor: BoneAttachment3D
+var left_hand_anchor: BoneAttachment3D
 var reference_length := 0.5
 var last_fit_ratio := 1.0
 
@@ -106,6 +108,7 @@ func enter(parent: Node3D) -> bool:
 		playback.start("idle", true)
 	animation_tree.advance(0.02)
 	skeleton.force_update_all_bone_transforms()
+	_create_hand_anchors()
 
 	return right_palm >= 0 and playback != null and state_machine != null
 
@@ -113,6 +116,46 @@ func enter(parent: Node3D) -> bool:
 func is_ready_to_fit() -> bool:
 	return root != null and skeleton != null and weapon_socket != null and right_palm >= 0 and playback != null
 
+
+
+func _create_hand_anchors() -> void:
+	if right_palm >= 0:
+		right_hand_anchor = BoneAttachment3D.new()
+		right_hand_anchor.name = "RuntimeRightHandAnchor"
+		right_hand_anchor.bone_idx = right_palm
+		skeleton.add_child(right_hand_anchor)
+		right_hand_anchor.on_skeleton_update()
+		right_hand_anchor.force_update_transform()
+
+	if left_palm >= 0:
+		left_hand_anchor = BoneAttachment3D.new()
+		left_hand_anchor.name = "RuntimeLeftHandAnchor"
+		left_hand_anchor.bone_idx = left_palm
+		skeleton.add_child(left_hand_anchor)
+		left_hand_anchor.on_skeleton_update()
+		left_hand_anchor.force_update_transform()
+
+
+func _bone_transform_in(space: Node3D, bone_index: int) -> Transform3D:
+	var anchor: BoneAttachment3D
+	if bone_index == right_palm:
+		anchor = right_hand_anchor
+	elif bone_index == left_palm:
+		anchor = left_hand_anchor
+
+	if anchor != null and is_instance_valid(anchor):
+		anchor.on_skeleton_update()
+		anchor.force_update_transform()
+		space.force_update_transform()
+		return space.global_transform.affine_inverse() * anchor.global_transform
+
+	# Fallback para um osso sem BoneAttachment3D associado.
+	var bone_global := skeleton.global_transform * skeleton.get_bone_global_pose(bone_index)
+	return space.global_transform.affine_inverse() * bone_global
+
+
+func _bone_position_in(space: Node3D, bone_index: int) -> Vector3:
+	return _bone_transform_in(space, bone_index).origin
 
 func fit_weapon(
 	weapon_root: Node3D,
@@ -129,39 +172,59 @@ func fit_weapon(
 		push_warning("A arma não possui limites válidos para encaixe.")
 		return false
 
-	var right_hand_position := _bone_position_in(weapon_socket, right_palm)
-	var grip_span := left_grip - right_grip
+	var right_hand := _bone_transform_in(weapon_socket, right_palm)
+	var right_hand_position := right_hand.origin
 	var rotation_basis := Basis(Vector3.UP, PI)
+
+	# A arma mantém sua escala normalizada pelo tamanho do modelo de referência
+	# do rig. Nunca esticamos o modelo para compensar anchors imprecisos.
 	var scale_factor := _reference_scale(weapon_bounds)
 
-	if two_handed and left_palm >= 0 and grip_span.length() > 0.001:
-		var left_hand_position := _bone_position_in(weapon_socket, left_palm)
+	var left_hand_position := Vector3.ZERO
+	if two_handed and left_palm >= 0 and left_hand_anchor != null:
+		var left_hand := _bone_transform_in(weapon_socket, left_palm)
+		left_hand_position = left_hand.origin
+		var grip_span := left_grip - right_grip
 		var palm_span := left_hand_position - right_hand_position
-		if palm_span.length() > 0.001:
-			var grip_axis := rotation_basis * grip_span
-			if grip_axis.length() > 0.001:
-				var alignment := Quaternion(grip_axis.normalized(), palm_span.normalized())
-				rotation_basis = Basis(alignment) * rotation_basis
 
-			# Corrige o roll para manter o topo da arma orientado para cima.
-			var axis := palm_span.normalized()
+		if grip_span.length() > 0.001 and palm_span.length() > 0.001:
+			var grip_axis := rotation_basis * grip_span
+			var target_axis := palm_span.normalized()
+			if grip_axis.length() > 0.001:
+				rotation_basis = Basis(
+					Quaternion(grip_axis.normalized(), target_axis)
+				) * rotation_basis
+
+			# O socket do addon pode ter rotação importada. Convertemos o UP
+			# do mundo para o espaço do socket antes de corrigir o roll.
+			var socket_basis := weapon_socket.global_basis.orthonormalized()
+			var socket_up := (socket_basis.inverse() * Vector3.UP).normalized()
+			var axis := target_axis
 			var current_up := rotation_basis * Vector3.UP
 			current_up -= axis * current_up.dot(axis)
-			var desired_up := Vector3.UP - axis * Vector3.UP.dot(axis)
-			if current_up.length() > 0.001 and desired_up.length() > 0.001:
-				rotation_basis = Basis(axis, current_up.signed_angle_to(desired_up, axis)) * rotation_basis
+			var desired_up := socket_up - axis * socket_up.dot(axis)
 
-			# As duas empunhaduras precisam coincidir com as duas palmas.
-			# Limitar a escala perto do tamanho de referência deixava uma das mãos
-			# fora do ponto de apoio em armas cujo grip_span difere do rifle demo.
-			var hand_fit_scale := palm_span.length() / grip_span.length()
-			if hand_fit_scale > 0.001:
-				scale_factor = hand_fit_scale
+			if desired_up.length() <= 0.001:
+				var socket_forward := (socket_basis.inverse() * Vector3.FORWARD).normalized()
+				desired_up = socket_forward - axis * socket_forward.dot(axis)
+
+			if current_up.length() > 0.001 and desired_up.length() > 0.001:
+				rotation_basis = Basis(
+					axis,
+					current_up.signed_angle_to(desired_up, axis)
+				) * rotation_basis
 
 	scale_factor = maxf(scale_factor * maxf(scale_multiplier, 0.01), 0.001)
 	last_fit_ratio = scale_factor / maxf(_reference_scale(weapon_bounds), 0.001)
 	var scaled_basis := rotation_basis.scaled(Vector3.ONE * scale_factor)
-	var translation := right_hand_position - scaled_basis * right_grip + grip_offset
+
+	# Calcula a translação pelos dois pontos. A média distribui eventual erro
+	# residual sem deformar a escala nem privilegiar um anchor arbitrariamente.
+	var translation := right_hand_position - scaled_basis * right_grip
+	if two_handed and left_palm >= 0 and left_hand_anchor != null:
+		var support_translation := left_hand_position - scaled_basis * left_grip
+		translation = translation.lerp(support_translation, 0.5)
+	translation += grip_offset
 
 	if weapon_root.get_parent() != weapon_socket:
 		if weapon_root.get_parent() != null:
@@ -170,7 +233,6 @@ func fit_weapon(
 			weapon_socket.add_child(weapon_root)
 	weapon_root.transform = Transform3D(scaled_basis, translation)
 	return true
-
 
 func hold(item: Node3D) -> void:
 	if item == null or root == null or weapon_group == null or right_palm < 0:
@@ -214,9 +276,6 @@ func reload(has_rounds: bool) -> void:
 		play("reload")
 
 
-func _bone_position_in(space: Node3D, bone_index: int) -> Vector3:
-	var bone_global := skeleton.global_transform * skeleton.get_bone_global_pose(bone_index)
-	return space.global_transform.affine_inverse() * bone_global.origin
 
 
 func _measure_reference_length(space: Node3D) -> float:
