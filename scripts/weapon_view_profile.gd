@@ -12,8 +12,10 @@ extends Resource
 
 @export_group("Rig das mãos")
 @export_enum("ak", "smg45", "c19") var rig_kind: String = "ak"
-@export var two_handed: bool = true
-## X = fração de profundidade, Y = fração de altura, Z = ajuste horizontal em metros.
+## Define se a arma usa apenas a mão principal ou também a mão de apoio.
+@export_enum("Uma mão:0", "Duas mãos:1") var grip_mode: int = 1
+## Anchors relativos à caixa visível da arma: X = profundidade (coronha -> cano),
+## Y = altura (base -> topo), Z = pequeno ajuste lateral em metros.
 @export var right_grip: Vector3 = Vector3(0.35, 0.20, 0.0)
 @export var left_grip: Vector3 = Vector3(0.65, 0.30, 0.0)
 @export var grip_offset: Vector3 = Vector3.ZERO
@@ -27,3 +29,7 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var ads_height_ratio: float = 0.88
 @export_range(0.0, 1.0, 0.01) var ads_depth_ratio: float = 0.62
 @export var sight_height: float = 0.058
+
+
+func uses_support_hand() -> bool:
+	return grip_mode == 1
