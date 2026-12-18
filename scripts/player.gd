@@ -403,7 +403,6 @@ func _handle_input(delta: float) -> void:
 		charge = minf(charge + delta, 1.5)
 		if Input.is_action_just_released("grenade"):
 			throw_t = THROW_ANIM if thr_rig else 0.25
-			last_charge = charge
 			if thr_rig != null: thr_rig.play("fire")
 			_throw(charge)
 			charge = -1.0
