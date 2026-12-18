@@ -239,17 +239,17 @@ func _build_props() -> void:
 	var commons := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5"]
 	var twisted := ["TwistedTree_1", "TwistedTree_2", "TwistedTree_3", "TwistedTree_4", "TwistedTree_5"]
 	var dead := ["DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_4", "DeadTree_5"]
-	_scatter(pines, [40, 80, 130][q], 32.0, 195.0, 0.9, 1.5, sh)
-	_scatter(commons, [30, 60, 100][q], 32.0, 195.0, 0.9, 1.4, sh)
+	_scatter(pines, [48, 90, 140][q], 32.0, 195.0, 0.9, 1.5, sh)
+	_scatter(commons, [36, 70, 110][q], 32.0, 195.0, 0.9, 1.4, sh)
 	_scatter(twisted, [8, 16, 28][q], 45.0, 195.0, 0.45, 0.8, sh)
 	_scatter(dead, [12, 24, 40][q], 35.0, 195.0, 0.8, 1.3, sh)
-	_scatter(["Bush_Common", "Bush_Common_Flowers"], [50, 100, 170][q], 26.0, 150.0, 0.5, 1.0, false, 140.0)
+	_scatter(["Bush_Common", "Bush_Common_Flowers"], [60, 120, 190][q], 26.0, 150.0, 0.5, 1.0, false, 140.0)
 	_scatter(["Fern_1", "Plant_1_Big", "Plant_7", "Clover_1", "Clover_2"], [90, 200, 380][q], 10.0, 110.0, 0.35, 0.8, false, 90.0)
 	_scatter(["Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Short", "Grass_Wispy_Tall"], [300, 800, 1500][q], 9.0, 95.0, 0.25, 0.55, false, 70.0)
-	_scatter(["Flower_3_Group", "Flower_4_Group"], [40, 90, 160][q], 10.0, 100.0, 0.35, 0.7, false, 80.0)
+	_scatter(["Flower_3_Group", "Flower_4_Group"], [50, 110, 180][q], 10.0, 100.0, 0.35, 0.7, false, 80.0)
 	_scatter(["Mushroom_Common", "Mushroom_Laetiporus"], 25, 8.0, 80.0, 1.0, 2.0, false, 60.0)
 	_scatter(["Pebble_Round_1", "Pebble_Round_3", "Pebble_Square_2", "Pebble_Square_4"], 120, 3.0, 60.0, 1.0, 3.0, false, 60.0)
-	_scatter(["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"], [24, 40, 64][q], 20.0, 185.0, 0.5, 1.6, sh, 0.0, 0.3)
+	_scatter(["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"], [28, 46, 72][q], 20.0, 185.0, 0.5, 1.6, sh, 0.0, 0.3)
 	# pedras grandes servem de cobertura para os inimigos (caixa invisível de colisão)
 	var rocks := {"Rock_Medium_1": [], "Rock_Medium_2": [], "Rock_Medium_3": []}
 	for i in 14:
