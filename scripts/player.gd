@@ -121,9 +121,17 @@ var throw_t := 0.0
 var last_charge := 0.0
 const HAND_REST := Vector3(0.36, -0.30, -0.78)       # mão do arremesso (espaço local, escala 0.55)
 
-func _hand_point(gb: AABB, d: Array) -> Vector3:
-	return Vector3(gb.get_center().x + float(d[2]), gb.position.y + gb.size.y * float(d[1]),
-		gb.end.z - gb.size.z * float(d[0]))
+func _hand_point(gb: AABB, data: Array) -> Vector3:
+	# Os dois primeiros valores são frações normalizadas da caixa da arma:
+	# profundidade ao longo de Z e altura ao longo de Y. O terceiro é um offset X.
+	var depth := clampf(float(data[0]), 0.0, 1.0)
+	var height := clampf(float(data[1]), 0.0, 1.0)
+	var offset_x := float(data[2])
+	return Vector3(
+		gb.get_center().x + offset_x,
+		gb.position.y + gb.size.y * height,
+		lerpf(gb.end.z, gb.position.z, depth)
+	)
 
 func _build_viewmodel() -> void:
 	if vm: vm.queue_free()
@@ -142,6 +150,10 @@ func _build_viewmodel() -> void:
 			if h: (h as Node3D).visible = false
 		var sc := float(w.get("model_scale", 1.0))
 		model.scale = Vector3.ONE * sc
+		# Alguns FBX são exportados com o cano no eixo oposto. A rotação é
+		# configurável por arma em weapons.gd, sem alterar o rig inteiro.
+		var model_rotation: Vector3 = w.get("model_rotation", Vector3.ZERO)
+		model.rotation = model_rotation
 		if w.has("tint"): AssetsLib.tint(model, mname, w["tint"])
 		var ab := AssetsLib.bounds(model)
 		var lo := ab.position * sc
@@ -169,7 +181,16 @@ func _build_viewmodel() -> void:
 			holder.rotation.y = PI                          # o rig do addon olha para +Z
 			vm.add_child(holder)
 			if r.enter(holder) and r.can_fit():
-				r.fit_gun(gm, gb, hand_r, hand_l, w.get("rig_off", Vector3.ZERO))
+				r.fit_gun(
+					gm,
+					gb,
+					hand_r,
+					hand_l,
+					w.get("rig_off", Vector3.ZERO),
+					float(w.get("gun_scale", 1.0)),
+					bool(w.get("two_handed", true))
+				)
+				if OS.is_debug_build(): print("[RIG] %s  escala/ref=%.2f  tam_modelo=%s" % [w["id"], r.last_ratio, gb.size])
 				rig = r
 				gun_node = gm
 			else:

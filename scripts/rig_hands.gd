@@ -1,12 +1,8 @@
 extends RefCounted
-## Braços animados do addon "FPS Hands" (Bytez), usados como as mãos do jogador.
-## Cada "rig" é uma cena do addon (braços com luvas + arma de exemplo, com animações
-## take / idle / fire / reload). As malhas da arma de exemplo são escondidas e o MODELO DE
-## ARMA DO PRÓPRIO JOGO é encaixado no receptor ("base") do rig, então ele acompanha o
-## recuo e a recarga animados. O encaixe é automático: a palma da mão direita do rig vai
-## para o ponto de empunhadura que já estava calibrado em weapons.gd ("hands").
-##
-## Uso (player.gd):  var r = RigHands.new();  if r.setup("ak"): r.enter(holder); r.fit_gun(...)
+## Braços animados do addon "FPS Hands" (Bytez).
+## A arma do jogo é encaixada no receptor do rig usando os pontos de empunhadura
+## definidos em weapons.gd. O encaixe mantém a mão direita como âncora e, quando
+## two_handed=true, alinha também a mão esquerda.
 
 const DIR := "res://addons/fps-hands/"
 const SCENES := {
@@ -23,21 +19,22 @@ var skel: Skeleton3D
 var tree: AnimationTree
 var pb: AnimationNodeStateMachinePlayback
 var sm: AnimationNodeStateMachine
-var group: Node3D          # nó da arma de exemplo (ak, smg45, BPpistol, knife)
-var base: Node3D           # receptor da arma de exemplo (null no rig da faca)
+var group: Node3D
+var base: Node3D
 var palm_r := -1
 var palm_l := -1
-var rig_len := 0.5         # comprimento da arma de exemplo (unidades locais do rig)
+var last_ratio := 1.0
+var rig_len := 0.5
 
-## Carrega e instancia a cena do addon (ainda fora da árvore).
+## Carrega a cena do addon, ainda fora da árvore.
 func setup(kind: String) -> bool:
 	var path: String = SCENES.get(kind, "")
-	if path == "" or not ResourceLoader.exists(path):
+	if path.is_empty() or not ResourceLoader.exists(path):
 		return false
-	var ps := load(path) as PackedScene
-	if ps == null:
+	var packed := load(path) as PackedScene
+	if packed == null:
 		return false
-	root = ps.instantiate() as Node3D
+	root = packed.instantiate() as Node3D
 	if root == null:
 		return false
 	skel = root.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -53,90 +50,149 @@ func setup(kind: String) -> bool:
 		return false
 	return true
 
-## Coloca o rig na árvore, troca o material, esconde a arma de exemplo e liga a animação.
+## Insere o rig na árvore, esconde a arma de demonstração e ativa a animação.
 func enter(parent: Node3D) -> bool:
-	if root == null:
+	if root == null or not is_instance_valid(parent):
 		return false
-	root.position = Vector3.ZERO           # posição/escala final ficam por conta do player.gd
+	# Preserve the scale/rotation authored in the imported addon scene.
+	# Resetting the whole transform here discarded its import scale and made
+	# both the arms and the attached weapon enormous.
+	root.position = Vector3.ZERO
 	parent.add_child(root)
-	var wr := -1
-	var wl := -1
-	for i in skel.get_bone_count():
-		var n := skel.get_bone_name(i)
-		if n.begins_with("R_palm"): palm_r = i
-		elif n.begins_with("L_palm"): palm_l = i
-		elif n.begins_with("R_wrist"): wr = i
-		elif n.begins_with("L_wrist"): wl = i
-	if palm_r < 0: palm_r = wr
-	if palm_l < 0: palm_l = wl
-	for n in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = 10000.0     # malha com esqueleto: nunca some da tela
-		if mi.get_parent() == skel:
-			var src := mi.get_active_material(0)
-			if src is ShaderMaterial:
-				mi.material_override = _std_from(src as ShaderMaterial)
+	var wrist_r := -1
+	var wrist_l := -1
+	for i in range(skel.get_bone_count()):
+		var bone_name := skel.get_bone_name(i)
+		if bone_name.begins_with("R_palm"):
+			palm_r = i
+		elif bone_name.begins_with("L_palm"):
+			palm_l = i
+		elif bone_name.begins_with("R_wrist"):
+			wrist_r = i
+		elif bone_name.begins_with("L_wrist"):
+			wrist_l = i
+	if palm_r < 0:
+		palm_r = wrist_r
+	if palm_l < 0:
+		palm_l = wrist_l
+
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh_instance.extra_cull_margin = 10000.0
+		if mesh_instance.get_parent() == skel:
+			var source_material := mesh_instance.get_active_material(0)
+			if source_material is ShaderMaterial:
+				mesh_instance.material_override = _std_from(source_material as ShaderMaterial)
+
 	rig_len = _extent(base if base != null else group)
-	for n in group.find_children("*", "MeshInstance3D", true, false):
-		(n as MeshInstance3D).visible = false          # esconde a arma de exemplo
+	for node in group.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).visible = false
 	tree.active = true
 	pb = tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	sm = tree.tree_root as AnimationNodeStateMachine
 	if pb != null:
 		pb.start("idle", true)
-	tree.advance(0.02)                     # aplica a pose de "idle" já para medir as mãos
+	tree.advance(0.02)
+	skel.force_update_all_bone_transforms()
 	return palm_r >= 0 and pb != null and sm != null
 
 func can_fit() -> bool:
 	return base != null and palm_r >= 0 and pb != null
 
-## Encaixa o modelo `gm` (cano para -Z, topo +Y, em metros) no receptor do rig.
-## h_r / h_l: pontos de empunhadura (mão direita / esquerda) no espaço de `gm`.
-## nudge: ajuste fino em unidades do rig (weapons.gd: "rig_off").
-func fit_gun(gm: Node3D, gb: AABB, h_r: Vector3, h_l: Vector3, nudge := Vector3.ZERO) -> void:
-	var pr := _bone_in(base, palm_r)
-	var k := rig_len / maxf(gb.size.z, 0.05)               # escala inicial baseada no comprimento do rig
-	var dg := h_r.distance_to(h_l)
-	var two := dg > 0.18 and palm_l >= 0                   # arma de duas mãos
-	var rot := Basis(Vector3.UP, PI)                       # cano do rig aponta para +Z
-	var pl := Vector3.ZERO
-	if two:
-		pl = _bone_in(base, palm_l)
-		# Ajusta a escala pela distância real entre os dois pontos de empunhadura.
-		# O limite antigo deixava uma das mãos fora do lugar em armas com proporções diferentes.
-		k = pr.distance_to(pl) / maxf(dg, 0.001)
-		# Sempre alinha os dois eixos; ignorar rotações maiores deixava a arma atravessada nas mãos.
-		var vg := rot * (h_l - h_r)
-		var vr := pl - pr
-		if vg.length() > 0.001 and vr.length() > 0.001:
-			rot = Basis(Quaternion(vg.normalized(), vr.normalized())) * rot
-	var bs := rot * k
-	var t := pr - bs * h_r
-	if two:
-		t = ((pr - bs * h_r) + (pl - bs * h_l)) * 0.5       # meio-termo entre as duas mãos
-	gm.transform = Transform3D(bs, t + nudge)
-	base.add_child(gm)
+## Encaixa gm no receptor do rig.
+## h_r/h_l são pontos no espaço local de gm, calculados em player.gd.
+## nudge é um ajuste local do receptor. gscale é um ajuste fino por arma.
+## two_handed é explícito: não inferimos o tipo de empunhadura por uma distância fixa.
+func fit_gun(
+	gm: Node3D,
+	gb: AABB,
+	h_r: Vector3,
+	h_l: Vector3,
+	nudge: Vector3 = Vector3.ZERO,
+	gscale: float = 1.0,
+	two_handed: bool = true
+) -> void:
+	if not can_fit() or gm == null:
+		return
 
-## Prende um objeto (granada) na mão direita; `item` é medido em metros.
+	var right_palm := _bone_in(base, palm_r)
+	var left_palm := Vector3.ZERO
+	var grip_span := h_l - h_r
+	var palm_span := Vector3.ZERO
+	var use_left := two_handed and palm_l >= 0 and grip_span.length() > 0.001
+	var rotation_basis := Basis(Vector3.UP, PI)
+	var reference_scale := _reference_scale(gb)
+	var scale_factor := reference_scale
+
+	if use_left:
+		left_palm = _bone_in(base, palm_l)
+		palm_span = left_palm - right_palm
+		if palm_span.length() > 0.001:
+			# Alinha o eixo entre as duas empunhaduras com o eixo entre as palmas.
+			var grip_in_rig := rotation_basis * grip_span
+			if grip_in_rig.length() > 0.001:
+				var align := Quaternion(grip_in_rig.normalized(), palm_span.normalized())
+				rotation_basis = Basis(align) * rotation_basis
+
+			# Mantém o topo da arma apontado para cima, corrigindo o roll.
+			var axis := palm_span.normalized()
+			var current_up := rotation_basis * Vector3.UP
+			current_up -= axis * current_up.dot(axis)
+			var desired_up := Vector3.UP - axis * Vector3.UP.dot(axis)
+			if current_up.length() > 0.001 and desired_up.length() > 0.001:
+				rotation_basis = Basis(axis, current_up.signed_angle_to(desired_up, axis)) * rotation_basis
+
+			# A distância entre as palmas ajuda no ajuste, mas nunca pode substituir
+			# a escala de referência por um valor sem limite.
+			var source_distance := grip_span.length()
+			if source_distance > 0.001:
+				var hand_fit_scale := palm_span.length() / source_distance
+				scale_factor = clampf(
+					hand_fit_scale,
+					reference_scale * 0.8,
+					reference_scale * 1.25
+				)
+
+	# Ajuste fino por arma. A translação usa a palma direita como âncora fixa.
+	scale_factor = maxf(scale_factor * maxf(gscale, 0.01), 0.001)
+	last_ratio = scale_factor / maxf(reference_scale, 0.001)
+	var scaled_basis := rotation_basis.scaled(Vector3.ONE * scale_factor)
+	var translation := right_palm - scaled_basis * h_r + nudge
+	gm.transform = Transform3D(scaled_basis, translation)
+	if gm.get_parent() != null:
+		gm.reparent(base, false)
+	else:
+		base.add_child(gm)
+
+## Escala de referência pelo comprimento no eixo Z, como no ajuste original do rig.
+func _reference_scale(gb: AABB) -> float:
+	# The weapon grip metadata and the original addon fitting both use Z as length axis.
+	return rig_len / maxf(gb.size.z, 0.05)
+
+## Prende um objeto (granada) na mão direita; item é medido em metros.
 func hold(item: Node3D) -> void:
-	var ref := root.get_parent() as Node3D
-	var hs := (ref.global_transform.affine_inverse() * group.global_transform).basis.get_scale().x
-	item.scale = Vector3.ONE / maxf(hs, 0.0001)
+	if item == null or root == null or group == null or palm_r < 0:
+		return
+	var reference := root.get_parent() as Node3D
+	if reference == null:
+		return
+	var group_scale := (reference.global_transform.affine_inverse() * group.global_transform).basis.get_scale().x
+	item.scale = Vector3.ONE / maxf(absf(group_scale), 0.0001)
 	item.position = _bone_in(group, palm_r)
 	group.add_child(item)
 
-func play(st: String) -> void:
-	if pb == null or sm == null or not sm.has_node(st):
+func play(state: String) -> void:
+	if pb == null or sm == null or not sm.has_node(state):
 		return
-	if pb.get_current_node() == StringName(st):
-		pb.start(st, true)                 # repete (tiro automático)
+	if pb.get_current_node() == StringName(state):
+		pb.start(state, true)
 	else:
-		pb.travel(st)
+		pb.travel(state)
 
-func restart(st: String) -> void:
-	if pb != null and sm != null and sm.has_node(st):
-		pb.start(st, true)
+func restart(state: String) -> void:
+	if pb != null and sm != null and sm.has_node(state):
+		pb.start(state, true)
 
 func reload(has_rounds: bool) -> void:
 	if has_rounds and sm != null and sm.has_node("reload_full"):
@@ -146,42 +202,41 @@ func reload(has_rounds: bool) -> void:
 
 # ------------------------------------------------------------------ auxiliares
 func _bone_in(space: Node3D, bone: int) -> Vector3:
-	var g := skel.global_transform * skel.get_bone_global_pose(bone)
-	return space.global_transform.affine_inverse() * g.origin
+	var bone_global := skel.global_transform * skel.get_bone_global_pose(bone)
+	return space.global_transform.affine_inverse() * bone_global.origin
 
 func _extent(space: Node3D) -> float:
-	var inv := space.global_transform.affine_inverse()
-	var ab := AABB()
+	var inverse := space.global_transform.affine_inverse()
+	var bounds := AABB()
 	var first := true
-	for n in group.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		var a: AABB = (inv * mi.global_transform) * mi.get_aabb()
-		ab = a if first else ab.merge(a)
+	for node in group.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		var mesh_bounds: AABB = (inverse * mesh_instance.global_transform) * mesh_instance.get_aabb()
+		bounds = mesh_bounds if first else bounds.merge(mesh_bounds)
 		first = false
-	return maxf(ab.size.x, maxf(ab.size.y, ab.size.z))
+	return maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
 
-## O addon usa um shader próprio (FOV fixo). Troco por um material comum com as mesmas
-## texturas, para as mãos acompanharem a câmera/zoom do jogo junto com a arma.
-static func _std_from(src: ShaderMaterial) -> StandardMaterial3D:
-	var alb: Variant = src.get_shader_parameter("texture_albedo")
+## Converte o shader do addon para material padrão, preservando as texturas.
+static func _std_from(source: ShaderMaterial) -> StandardMaterial3D:
+	var albedo: Variant = source.get_shader_parameter("texture_albedo")
 	var key := ""
-	if alb is Texture2D:
-		key = (alb as Texture2D).resource_path
-	if key != "" and _mat_cache.has(key):
+	if albedo is Texture2D:
+		key = (albedo as Texture2D).resource_path
+	if not key.is_empty() and _mat_cache.has(key):
 		return _mat_cache[key]
-	var m := StandardMaterial3D.new()
-	if alb is Texture2D:
-		m.albedo_texture = alb as Texture2D
-	m.metallic = 0.0
-	m.roughness = 1.0
-	var rt: Variant = src.get_shader_parameter("texture_roughness")
-	if rt is Texture2D:
-		m.roughness_texture = rt as Texture2D
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	var nt: Variant = src.get_shader_parameter("texture_normal")
-	if nt is Texture2D:
-		m.normal_enabled = true
-		m.normal_texture = nt as Texture2D
-	if key != "":
-		_mat_cache[key] = m
-	return m
+	var material := StandardMaterial3D.new()
+	if albedo is Texture2D:
+		material.albedo_texture = albedo as Texture2D
+	material.metallic = 0.0
+	material.roughness = 1.0
+	var roughness_texture: Variant = source.get_shader_parameter("texture_roughness")
+	if roughness_texture is Texture2D:
+		material.roughness_texture = roughness_texture as Texture2D
+		material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	var normal_texture: Variant = source.get_shader_parameter("texture_normal")
+	if normal_texture is Texture2D:
+		material.normal_enabled = true
+		material.normal_texture = normal_texture as Texture2D
+	if not key.is_empty():
+		_mat_cache[key] = material
+	return material
