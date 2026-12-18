@@ -142,12 +142,16 @@ func _create_hand_anchors() -> void:
 		right_hand_anchor.name = "RuntimeRightWristAnchor"
 		right_hand_anchor.bone_idx = right_wrist_bone
 		skeleton.add_child(right_hand_anchor)
+		right_hand_anchor.on_skeleton_update()
+		right_hand_anchor.force_update_transform()
 
 	if left_wrist_bone >= 0:
 		left_hand_anchor = BoneAttachment3D.new()
 		left_hand_anchor.name = "RuntimeLeftWristAnchor"
 		left_hand_anchor.bone_idx = left_wrist_bone
 		skeleton.add_child(left_hand_anchor)
+		left_hand_anchor.on_skeleton_update()
+		left_hand_anchor.force_update_transform()
 
 	if right_hand_anchor != null:
 		right_hand_anchor.force_update_transform()
@@ -230,7 +234,9 @@ func _update_elbow_pole(pole: Node3D, root_bone: int, middle_bone: int, end_bone
 	var bend_direction := elbow_position - projected_elbow
 	if bend_direction.length_squared() <= 0.000001:
 		bend_direction = Vector3.UP
-	pole.position = elbow_position + bend_direction.normalized() * 0.25
+	var chain_length := root_position.distance_to(elbow_position) + elbow_position.distance_to(wrist_position)
+	var pole_distance := maxf(chain_length * 0.5, 1.0)
+	pole.position = elbow_position + bend_direction.normalized() * pole_distance
 
 
 func _set_grip_ik_enabled(enabled: bool) -> void:
