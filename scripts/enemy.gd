@@ -474,14 +474,18 @@ func _st_back(spd: float) -> void:
 				_enter_fire()
 
 func _st_fire(delta: float, dist: float, dir: Vector3, side: Vector3, spd: float) -> void:
-	if not has_los:                     # sem linha de visão: aproxima até enxergar
-		mv = (dir + side * strafe * 0.4).normalized() * spd
+	if not has_los:                     # sem linha de visão: pressiona a posição do jogador
+		mv = (dir + side * strafe * 0.25).normalized() * spd
 		return
-	strafe_t -= delta
+	# Mantém pressão ofensiva: não fica parado trocando tiros fora do alcance desejado.
+	if dist > want_range + 18.0:
+		mv = (dir + side * strafe * 0.18).normalized() * spd * 0.72
+	else:
+		strafe_t -= delta
 	if strafe_t <= 0.0:
 		strafe = -strafe
 		strafe_t = randf_range(1.5, 3.5)
-	if not crouched and type != "sniper":
+	if dist <= want_range + 18.0 and not crouched and type != "sniper":
 		mv = side * strafe * (0.6 if type == "heavy" else 1.5)
 	_fire_logic(delta, dist)
 	if burst_done:
