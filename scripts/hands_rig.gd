@@ -172,7 +172,7 @@ func fit_weapon(
 	left_grip: Vector3,
 	grip_offset: Vector3 = Vector3.ZERO,
 	scale_multiplier: float = 1.0,
-	two_handed: bool = true
+	use_support_hand: bool = true
 ) -> bool:
 	if not is_ready_to_fit() or weapon_root == null:
 		return false
@@ -189,7 +189,7 @@ func fit_weapon(
 	var scale_factor := _reference_scale(weapon_bounds)
 
 	var left_hand_position := Vector3.ZERO
-	if two_handed and left_palm >= 0 and left_hand_anchor != null:
+	if use_support_hand and left_palm >= 0 and left_hand_anchor != null:
 		var left_hand := _bone_transform_in(weapon_socket, left_palm)
 		left_hand_position = left_hand.origin
 		var grip_span := left_grip - right_grip
@@ -229,7 +229,7 @@ func fit_weapon(
 	# Calcula a translação pelos dois pontos. A média distribui eventual erro
 	# residual sem deformar a escala nem privilegiar um anchor arbitrariamente.
 	var translation := right_hand_position - scaled_basis * right_grip
-	if two_handed and left_palm >= 0 and left_hand_anchor != null:
+	if use_support_hand and left_palm >= 0 and left_hand_anchor != null:
 		var support_translation := left_hand_position - scaled_basis * left_grip
 		translation = translation.lerp(support_translation, 0.5)
 	translation += grip_offset
