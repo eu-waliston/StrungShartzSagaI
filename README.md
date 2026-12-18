@@ -10,16 +10,19 @@
 
 Diferente de um FPS tradicional, aqui você não percorre o mapa livremente: o desafio é dominar o campo de batalha a partir de uma posição estratégica. Os inimigos avançam em ondas e exigem atenção, precisão e decisões rápidas.
 
+O jogo combina mecânicas de sniper, diferentes categorias de armas, balística, gerenciamento de munição e adversários com comportamentos distintos.
+
 ## ✨ Principais recursos
 
 - **Combate por ondas:** enfrente grupos de inimigos com diferentes funções e estilos de combate.
 - **Nove armas disponíveis:** rifles, DMR, carabina, pistola, escopeta, arma antimaterial, submetralhadora, metralhadora leve e revólver.
-- **Mecânicas de precisão:** luneta, níveis de zoom, controle da respiração, sway, recuo e dispersão.
+- **Mecânicas de precisão:** luneta, níveis de zoom, controle da respiração, sway, recuo e dispersão dos disparos.
 - **Balística:** projéteis com trajetória e queda, além de características específicas por arma.
 - **Granadas:** segure o comando para carregar o arremesso e solte para lançar.
 - **Inimigos com comportamentos distintos:** fuzileiros, corredores, unidades pesadas, granadeiros e snipers.
 - **Interface de combate:** minimapa configurável, informações de combate e câmera de abate em câmera lenta.
-- **Configurações persistentes:** sensibilidade, FOV, volume, qualidade gráfica e opções de visualização salvas localmente.
+- **Configurações persistentes:** sensibilidade, FOV, volume, qualidade gráfica e opções de acessibilidade/visualização são salvas localmente.
+- **Modelos 3D personalizáveis:** use modelos externos em GLB e FBX.
 
 ## 🔫 Arsenal
 
@@ -35,14 +38,16 @@ Diferente de um FPS tradicional, aqui você não percorre o mapa livremente: o d
 | 8 | KR-100 | Metralhadora leve |
 | 9 | Magnum .44 | Revólver |
 
+A AX-50 possui capacidade de atravessar alvos, enquanto cada arma apresenta parâmetros próprios de cadência, recuo, dispersão, munição e zoom.
+
 ## 🎮 Controles
 
 | Ação | Tecla / comando |
 |---|---|
 | Mirar | Movimento do mouse |
-| Atirar | Botão esquerdo |
-| Luneta | Botão direito |
-| Zoom | Roda do mouse |
+| Atirar | Botão esquerdo do mouse |
+| Ativar/desativar luneta | Botão direito do mouse |
+| Aproximar / afastar zoom | Roda do mouse |
 | Alternar nível de zoom | Z |
 | Segurar a respiração | Shift |
 | Recarregar | R |
@@ -50,63 +55,92 @@ Diferente de um FPS tradicional, aqui você não percorre o mapa livremente: o d
 | Preparar e lançar granada | Segurar e soltar G |
 | Pausar | Esc |
 
+> **Dica:** use a luneta e segure Shift para estabilizar a mira. A respiração é limitada, então escolha o momento do disparo.
+
 ## 🚀 Como executar
 
-1. Instale [Godot Engine 4.3 ou superior](https://godotengine.org/download/).
-2. Clone o repositório:
+### Requisitos
+
+- [Godot Engine 4.3 ou superior](https://godotengine.org/download/)
+- Versão padrão da Godot com suporte ao renderizador **Forward+**
+- Sistema operacional compatível com a Godot
+
+### Executando localmente
+
+1. Clone o repositório:
+
    ```bash
    git clone https://github.com/eu-waliston/StrungShartzSagaI.git
    ```
-3. Abra `project.godot` pelo Godot Project Manager.
-4. Execute com F5.
+
+2. Abra o projeto na Godot:
+   - Inicie o Godot Project Manager.
+   - Selecione **Importar**.
+   - Escolha o arquivo `project.godot` dentro da pasta clonada.
+
+3. Execute o projeto pressionando **F6** para a cena atual ou **F5** para iniciar pela cena principal.
+
+A cena inicial do projeto é o menu principal.
 
 ## 🧩 Viewmodel: mãos e armas originais
 
-O jogo utiliza os rigs animados do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX originais em `assets/guns/`. Os rigs de rifle, submetralhadora, pistola e faca são selecionados por categoria; a arma visível é encaixada nos pontos de empunhadura do esqueleto. A arma de demonstração embutida nos rigs fica oculta.
+O jogo utiliza os rigs animados originais do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX com materiais PBR de `assets/guns/`. Os rigs de rifles, submetralhadoras, pistolas e faca são selecionados por categoria; a arma visível do jogo é encaixada nos pontos de empunhadura do esqueleto. A arma de demonstração embutida nos rigs fica oculta.
 
 O sistema está concentrado em:
 
 - `scripts/hands_rig.gd`: carrega os rigs, controla as animações e encaixa a arma.
 - `scripts/weapon_view_profile.gd`: define os ajustes visuais editáveis.
-- `resources/viewmodels/`: um perfil `.tres` por arma.
-- `scripts/assets_lib.gd`: carrega FBX e materiais PBR originais.
+- `resources/viewmodels/`: um perfil `.tres` independente por arma.
+- `scripts/assets_lib.gd`: carrega os FBX originais e materiais PBR.
 
 ### Ajustar pelo Inspector
 
-Abra `resources/viewmodels/` no FileSystem do Godot e selecione, por exemplo, `vk9.tres`. No Inspector, altere a escala, os pontos de empunhadura, o offset do encaixe, a posição hip-fire, a rotação e a referência ADS. Cada arma tem seu próprio perfil, então um ajuste não desloca o arsenal inteiro.
+Abra `resources/viewmodels/` no FileSystem do Godot e selecione, por exemplo, `vk9.tres`. No Inspector, altere escala, pontos de empunhadura, offset do encaixe, posição hip-fire, rotação e referência ADS. Cada arma tem seu próprio perfil, então o ajuste de uma não desloca as outras.
 
-Dano, munição, cadência, recuo e balística continuam em `scripts/weapons.gd`, separados da apresentação visual. Os assets existentes em `addons/fps-hands/` e `assets/guns/` são utilizados diretamente; não é necessário executar importador externo.
+Dano, munição, cadência, recuo, dispersão e balística continuam separados em `scripts/weapons.gd`. Os assets existentes em `addons/fps-hands/` e `assets/guns/` são usados diretamente; não é necessário importar um novo pacote de mãos ou armas.
 
 ## 🗂️ Estrutura do projeto
 
 ```text
 StrungShartzSagaI/
-├── addons/fps-hands/     # Rigs e animações originais de mãos
-├── assets/guns/          # FBX de armas e texturas PBR
-├── resources/viewmodels/ # Perfis visuais editáveis por arma
-├── docs/                 # Documentação técnica
-├── scenes/               # Cenas do jogo
-├── scripts/              # Lógica, sistemas e mecânicas
-├── icon.svg
-└── project.godot
+├── assets/
+│   ├── first_person/  # Rig PSX e créditos (importados localmente)
+│   └── weapons/       # Modelos externos e pack Quaternius
+├── docs/              # Documentação técnica
+├── scenes/            # Cenas do jogo
+├── scripts/           # Lógica, sistemas e mecânicas
+├── tools/             # Utilitários de importação e manutenção
+├── icon.svg           # Ícone do projeto
+├── project.godot      # Configuração principal da Godot
+└── README.md
 ```
 
 ## ⚙️ Configurações
 
-As opções do menu incluem sensibilidade do mouse, FOV, volume, qualidade gráfica, período do dia, minimapa, câmera de abate, inversão vertical e tremor de câmera.
+As opções podem ser ajustadas no menu do jogo e são armazenadas localmente:
+
+- Sensibilidade do mouse
+- Campo de visão (FOV)
+- Volume geral
+- Qualidade gráfica
+- Período do dia
+- Minimapa
+- Câmera de abate
+- Inversão do eixo vertical
+- Tremor de câmera
 
 ## 🛠️ Tecnologias
 
 - **Engine:** Godot Engine 4.3+
 - **Linguagem:** GDScript
 - **Renderização:** Forward+
-- **Modelos de armas:** FBX com materiais PBR
+- **Modelos de armas:** FBX com materiais PBR e FBX
 
 ## 📌 Desenvolvimento
 
-StrungShartz Saga I é um projeto independente em desenvolvimento. O repositório reúne mecânicas de combate, sistemas de armas, inteligência dos inimigos, interface e personalização.
+StrungShartz Saga I é um projeto independente em desenvolvimento. O repositório reúne a implementação das mecânicas de combate, sistemas de armas, inteligência dos inimigos, interface e recursos de personalização.
 
-Sugestões, relatos de bugs e contribuições podem ser enviados pelas [Issues](https://github.com/eu-waliston/StrungShartzSagaI/issues).
+Sugestões, relatos de bugs e contribuições são bem-vindos por meio das [Issues](https://github.com/eu-waliston/StrungShartzSagaI/issues).
 
 ---
 
