@@ -1,5 +1,6 @@
 extends CanvasLayer
 const Weapons = preload("res://scripts/weapons.gd")
+const Grenade = preload("res://scripts/grenade.gd")
 ## HUD desenhado via _draw (poucos nós = pouca memória) + menus de pausa e fim de jogo.
 
 const SCOPE_SHADER := """
@@ -29,6 +30,7 @@ var hit_kill := false
 var hit_head := false
 var dmg_ind: Array = []
 var dmg_flash := 0.0
+var white := 0.0
 var pause_ui: Control
 var pause_panel: Control
 var options_ui: Control
@@ -61,6 +63,7 @@ func setup(p) -> void:
 	Game.message.connect(show_banner)
 	Game.enemy_hit.connect(_on_enemy_hit)
 	Game.player_damaged.connect(_on_damaged)
+	Game.screen_flash.connect(func(a: float) -> void: white = maxf(white, a))
 
 func show_banner(text: String, col: Color) -> void:
 	banner = text
@@ -88,6 +91,7 @@ func _process(delta: float) -> void:
 	hit_t = maxf(0.0, hit_t - delta)
 	banner_t = maxf(0.0, banner_t - delta)
 	dmg_flash = maxf(0.0, dmg_flash - delta * 0.8)
+	white = maxf(0.0, white - delta * 0.45)
 	for f in feed: f["life"] -= delta
 	while feed.size() > 0 and feed[0]["life"] <= 0.0: feed.pop_front()
 	for d in dmg_ind: d["t"] -= delta
@@ -125,6 +129,8 @@ func _draw_hud() -> void:
 	var sz := canvas.size
 	var c := sz * 0.5
 	var w: Dictionary = player.weapon()
+	if white > 0.0:
+		canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 1, 1, clampf(white * 1.2, 0.0, 1.0)))
 	if dmg_flash > 0.0:
 		canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.7, 0, 0, dmg_flash * 0.35))
 	if player.suppress > 0.05:
@@ -172,7 +178,10 @@ func _draw_hud() -> void:
 		var bc := Color(0.3, 0.7, 0.9) if not player.winded else Color(0.9, 0.5, 0.2)
 		_bar(Vector2(24, sz.y - 90), Vector2(160, 12), player.breath, bc)
 		_txt(Vector2(24, sz.y - 96), "FÔLEGO (SHIFT)", 13, Color(0.8, 0.8, 0.8))
-	_txt(Vector2(24, sz.y - 120), "GRANADAS  " + "● ".repeat(player.grenades), 18, Color(0.85, 0.85, 0.6))
+	var gk: String = player.gren_kinds[player.gren_i]
+	_txt(Vector2(24, sz.y - 128), "[T] %s  x%d" % [Grenade.KINDS[gk]["name"], int(player.gren_counts[gk])], 18, Color(0.85, 0.85, 0.6))
+	if player.ultimate > 0:
+		_txt(Vector2(24, sz.y - 152), "[B] ATAQUE AÉREO x%d" % player.ultimate, 18, Color(1.0, 0.55, 0.25))
 	if player.charge >= 0.0:
 		_bar(Vector2(c.x - 80, sz.y * 0.7), Vector2(160, 10), player.charge / 1.5, Color(1, 0.7, 0.2))
 	# arma / munição

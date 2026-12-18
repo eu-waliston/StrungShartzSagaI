@@ -2,6 +2,8 @@ extends Node3D
 const Weapons = preload("res://scripts/weapons.gd")
 const Grenade = preload("res://scripts/grenade.gd")
 const GunModels = preload("res://scripts/gun_models.gd")
+const AssetsLib = preload("res://scripts/assets_lib.gd")
+const Strike = preload("res://scripts/strike.gd")
 ## Jogador parado: mira, sway, respiração, recuo, recarga, troca de armas, granadas.
 
 const YAW_LIMIT := 105.0
@@ -26,7 +28,10 @@ var last_damage := 99.0
 var cur := 0
 var mags: Array[int] = []
 var reserve: Array[int] = []
-var grenades := 3
+var gren_kinds := ["frag", "m24", "pipe", "flash", "smoke", "molotov", "c4", "claymore", "mine"]
+var gren_counts := {"frag": 3, "m24": 1, "pipe": 1, "flash": 2, "smoke": 2, "molotov": 2, "c4": 1, "claymore": 2, "mine": 2}
+var gren_i := 0
+var ultimate := 0
 var cooldown := 0.0
 var fire_buffer := 0.0
 var reloading := false
@@ -95,20 +100,31 @@ func _build_viewmodel() -> void:
 	var w := weapon()
 	var gm: Node3D
 	var muzzle := Vector3(0, 0.02, -0.7)
-	var path := "res://assets/weapons/%s.glb" % w["id"]
-	if ResourceLoader.exists(path):      # modelo externo (opcional)
-		gm = (load(path) as PackedScene).instantiate()
-		gm.rotation_degrees.y = float(w.get("model_rot", 180.0))
-		gm.scale = Vector3.ONE * float(w.get("model_scale", 1.0))
-		var off: Vector3 = w.get("model_offset", Vector3.ZERO)
-		gm.position = off
-		sight_h = 0.06
-	else:
+	var mname: String = w.get("model", "")
+	if mname != "" and AssetsLib.has_gun(mname):          # modelo FBX do kit (PBR)
+		var model := AssetsLib.gun(mname)
+		for hn in w.get("hide", []):
+			var h := model.find_child(hn, true, false)
+			if h: (h as Node3D).visible = false
+		var sc := float(w.get("model_scale", 1.0))
+		model.scale = Vector3.ONE * sc
+		if w.has("tint"): AssetsLib.tint(model, mname, w["tint"])
+		var ab := AssetsLib.bounds(model)
+		var lo := ab.position * sc
+		var sz := ab.size * sc
+		var extra := clampf(0.75 - sz.z, 0.0, 0.55)      # armas curtas ficam mais à frente da câmera
+		var off := Vector3(-(lo.x + sz.x * 0.5), 0.05 - (lo.y + sz.y), 0.28 - extra - (lo.z + sz.z))
+		model.position = off
+		gm = Node3D.new()
+		gm.add_child(model)
+		muzzle = Vector3(0, off.y + lo.y + sz.y * 0.75, off.z + lo.z - 0.03)
+		sight_h = 0.058
+	else:                                                   # reserva: modelo procedural
 		gm = GunModels.build(w["id"])
 		muzzle = gm.get_meta("muzzle")
 		sight_h = gm.get_meta("sight")
 	vm.add_child(gm)
-	vm.scale = Vector3.ONE * 0.6
+	vm.scale = Vector3.ONE * 0.55
 	muzzle_light = OmniLight3D.new()
 	muzzle_light.light_color = Color(1.0, 0.75, 0.4)
 	muzzle_light.omni_range = 10.0
@@ -200,7 +216,14 @@ func _handle_input(delta: float) -> void:
 			Game.play_ui("click")
 			_start_reload()
 	# granada: segure G para carregar, solte para arremessar
-	if Input.is_action_just_pressed("grenade") and grenades > 0 and gren_cd <= 0.0:
+	if Input.is_action_just_pressed("grenade_next"):
+		gren_i = (gren_i + 1) % gren_kinds.size()
+		Game.play_ui("click")
+	if Input.is_action_just_pressed("detonate"):
+		get_tree().call_group("c4", "detonate")
+	if Input.is_action_just_pressed("ultimate") and ultimate > 0:
+		_ultimate()
+	if Input.is_action_just_pressed("grenade") and int(gren_counts[gren_kinds[gren_i]]) > 0 and gren_cd <= 0.0:
 		charge = 0.0
 	if charge >= 0.0:
 		charge = minf(charge + delta, 1.5)
@@ -261,16 +284,29 @@ func _fire() -> void:
 	if w["id"] == "sr44":
 		get_tree().create_timer(0.55).timeout.connect(func() -> void: Game.play_ui("bolt"))
 
+func _ultimate() -> void:
+	ultimate -= 1
+	var fwd := -cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var d := clampf(range_m if range_m > 0.0 else 140.0, 115.0, 250.0)     # nunca perto de você
+	var t := global_position + fwd * d
+	t.y = Game.level.height_at(t.x, t.z)
+	var s := Strike.new()
+	s.target = t
+	get_parent().add_child(s)
+
 func _throw(c: float) -> void:
-	grenades -= 1
+	var kind: String = gren_kinds[gren_i]
+	gren_counts[kind] = int(gren_counts[kind]) - 1
 	gren_cd = 1.2
 	var g := Grenade.new()
+	g.setup(kind)
 	g.from_player = true
-	g.fuse = 3.0
 	get_parent().add_child(g)
 	var fwd := -cam.global_transform.basis.z
 	g.global_position = cam.global_position + fwd * 0.6 + Vector3.DOWN * 0.15
-	g.linear_velocity = (fwd + Vector3.UP * 0.2).normalized() * (8.0 + 18.0 * c / 1.5)
+	g.linear_velocity = (fwd + Vector3.UP * 0.2).normalized() * (8.0 + 18.0 * c / 1.5) * float(Grenade.KINDS[kind]["speed"])
 	Game.play_ui("throw")
 
 # ---------------------------------------------------------------- estados
@@ -348,5 +384,6 @@ func resupply() -> void:
 	for i in Weapons.list.size():
 		mags[i] = int(Weapons.list[i]["mag"])
 		reserve[i] = int(Weapons.list[i]["reserve"])
-	grenades = mini(grenades + 2, 5)
+	for k in gren_kinds:
+		gren_counts[k] = mini(int(gren_counts[k]) + (2 if k == "frag" else 1), 6 if k == "frag" else 4)
 	health = minf(max_health, health + 40.0)

@@ -3,6 +3,7 @@ const Ballistics = preload("res://scripts/ballistics.gd")
 const Player = preload("res://scripts/player.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const GameHUD = preload("res://scripts/hud.gd")
+const AL = preload("res://scripts/assets_lib.gd")
 ## Fase: terreno procedural, ambiente/clima, props (MultiMesh), ondas de inimigos, kill-cam.
 
 const SIZE := 400.0
@@ -196,40 +197,84 @@ func _multimesh(mesh: Mesh, count: int, shadows: bool) -> MultiMeshInstance3D:
 	add_child(mmi)
 	return mmi
 
+func _multi(name: String, xforms: Array, shadow := false, vis_end := 0.0) -> void:
+	if xforms.is_empty(): return
+	for part in AL.nature_parts(name):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part["mesh"]
+		mm.instance_count = xforms.size()
+		var px: Transform3D = part["xform"]
+		for i in xforms.size():
+			mm.set_instance_transform(i, (xforms[i] as Transform3D) * px)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if vis_end > 0.0:
+			mmi.visibility_range_end = vis_end
+			mmi.visibility_range_end_margin = 10.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(mmi)
+
+## Espalha `count` instâncias dos modelos `names` entre os raios rmin..rmax (kit Stylized Nature).
+func _scatter(names: Array, count: int, rmin: float, rmax: float, smin: float, smax: float, shadow := false, vis_end := 0.0, sink := 0.0) -> void:
+	var per := {}
+	for n in names: per[n] = []
+	for i in count:
+		var n: String = names[randi() % names.size()]
+		var a := randf() * TAU
+		var r := lerpf(rmin, rmax, sqrt(randf()))
+		var x := cos(a) * r
+		var z := sin(a) * r
+		var sc := randf_range(smin, smax)
+		var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * sc)
+		per[n].append(Transform3D(b, Vector3(x, height_at(x, z) - sink * sc, z)))
+	for n in names:
+		_multi(n, per[n], shadow, vis_end)
+
 func _build_props() -> void:
 	var q: int = Game.settings["quality"]
-	var n: int = [110, 220, 360][q]
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.12; tm.bottom_radius = 0.2; tm.height = 3.0; tm.radial_segments = 5; tm.rings = 1
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.0; cm.bottom_radius = 1.5; cm.height = 4.5; cm.radial_segments = 7; cm.rings = 1
-	var trunks := _multimesh(tm, n, q >= 1).multimesh
-	var crowns := _multimesh(cm, n, q >= 1).multimesh
-	for i in n:
-		var a := randf() * TAU
-		var r := randf_range(32.0, 190.0)
-		var x := cos(a) * r
-		var z := sin(a) * r
+	var sh := q >= 1
+	var pines := ["Pine_1", "Pine_2", "Pine_3", "Pine_4", "Pine_5"]
+	var commons := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5"]
+	var twisted := ["TwistedTree_1", "TwistedTree_2", "TwistedTree_3", "TwistedTree_4", "TwistedTree_5"]
+	var dead := ["DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_4", "DeadTree_5"]
+	_scatter(pines, [40, 80, 130][q], 32.0, 195.0, 0.9, 1.5, sh)
+	_scatter(commons, [30, 60, 100][q], 32.0, 195.0, 0.9, 1.4, sh)
+	_scatter(twisted, [8, 16, 28][q], 45.0, 195.0, 0.45, 0.8, sh)
+	_scatter(dead, [12, 24, 40][q], 35.0, 195.0, 0.8, 1.3, sh)
+	_scatter(["Bush_Common", "Bush_Common_Flowers"], [50, 100, 170][q], 26.0, 150.0, 0.5, 1.0, false, 140.0)
+	_scatter(["Fern_1", "Plant_1_Big", "Plant_7", "Clover_1", "Clover_2"], [90, 200, 380][q], 10.0, 110.0, 0.35, 0.8, false, 90.0)
+	_scatter(["Grass_Common_Short", "Grass_Common_Tall", "Grass_Wispy_Short", "Grass_Wispy_Tall"], [300, 800, 1500][q], 9.0, 95.0, 0.25, 0.55, false, 70.0)
+	_scatter(["Flower_3_Group", "Flower_4_Group"], [40, 90, 160][q], 10.0, 100.0, 0.35, 0.7, false, 80.0)
+	_scatter(["Mushroom_Common", "Mushroom_Laetiporus"], 25, 8.0, 80.0, 1.0, 2.0, false, 60.0)
+	_scatter(["Pebble_Round_1", "Pebble_Round_3", "Pebble_Square_2", "Pebble_Square_4"], 120, 3.0, 60.0, 1.0, 3.0, false, 60.0)
+	_scatter(["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"], [24, 40, 64][q], 20.0, 185.0, 0.5, 1.6, sh, 0.0, 0.3)
+	# pedras grandes servem de cobertura para os inimigos (caixa invisível de colisão)
+	var rocks := {"Rock_Medium_1": [], "Rock_Medium_2": [], "Rock_Medium_3": []}
+	for i in 14:
+		var a := deg_to_rad(randf_range(-85.0, 85.0))
+		var r := randf_range(30.0, 150.0)
+		var x := sin(a) * r
+		var z := -cos(a) * r
+		var s := randf_range(1.0, 1.7)
+		var yaw := randf() * TAU
+		var nm: String = ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"][randi() % 3]
 		var y := height_at(x, z)
-		var s := randf_range(0.8, 1.6)
-		var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * s)
-		trunks.set_instance_transform(i, Transform3D(b, Vector3(x, y + 1.5 * s, z)))
-		trunks.set_instance_color(i, Color(0.25, 0.17, 0.1))
-		crowns.set_instance_transform(i, Transform3D(b, Vector3(x, y + 3.75 * s, z)))
-		crowns.set_instance_color(i, Color(0.1, 0.25, 0.1).lerp(Color(0.2, 0.38, 0.12), randf()))
-	var rm := SphereMesh.new()
-	rm.radius = 0.5; rm.height = 1.0; rm.radial_segments = 6; rm.rings = 3
-	var rocks := _multimesh(rm, 60, q >= 1).multimesh
-	for i in 60:
-		var a := randf() * TAU
-		var r := randf_range(20.0, 180.0)
-		var x := cos(a) * r
-		var z := sin(a) * r
-		var sc := Vector3(randf_range(1.0, 3.0), randf_range(0.6, 1.6), randf_range(1.0, 3.0))
-		var b := Basis(Vector3.UP, randf() * TAU).scaled(sc)
-		rocks.set_instance_transform(i, Transform3D(b, Vector3(x, height_at(x, z) + 0.1, z)))
-		var g := randf_range(0.3, 0.5)
-		rocks.set_instance_color(i, Color(g, g * 0.97, g * 0.92))
+		rocks[nm].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(x, y - 0.3 * s, z)))
+		_add_cover(Vector2(x, z), Vector3(2.8 * s, 2.0 * s, 2.5 * s), false, null, true, yaw)
+	for nm in rocks: _multi(nm, rocks[nm], sh)
+	# caminho de pedras do ninho em direção ao campo
+	var steps: Array = []
+	var stones := ["RockPath_Round_Wide", "RockPath_Square_Wide", "RockPath_Round_Thin"]
+	var per := {}
+	for n in stones: per[n] = []
+	for i in 28:
+		var z := -4.0 - i * 2.2
+		var x := sin(z * 0.08) * 3.0 + randf_range(-0.5, 0.5)
+		var n: String = stones[randi() % stones.size()]
+		per[n].append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * randf_range(0.9, 1.2)), Vector3(x, height_at(x, z) + 0.02, z)))
+	for n in stones: _multi(n, per[n])
 	var concrete := StandardMaterial3D.new()
 	concrete.albedo_color = Color(0.45, 0.44, 0.42)
 	concrete.roughness = 0.95
@@ -257,7 +302,7 @@ func _build_props() -> void:
 			mi.position = Vector3(cos(a) * 2.6, 0.18 + layer * 0.35, sin(a) * 2.6)
 			mi.rotation.y = -a + PI * 0.5
 
-func _add_cover(p: Vector2, size: Vector3, thin: bool, mat: Material) -> void:
+func _add_cover(p: Vector2, size: Vector3, thin: bool, mat: Material, hidden := false, yaw := NAN) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -270,6 +315,7 @@ func _add_cover(p: Vector2, size: Vector3, thin: bool, mat: Material) -> void:
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = mat
+	mi.visible = not hidden
 	body.add_child(cs)
 	body.add_child(mi)
 	body.add_to_group("cover")
@@ -277,7 +323,7 @@ func _add_cover(p: Vector2, size: Vector3, thin: bool, mat: Material) -> void:
 	if thin: body.add_to_group("thin")
 	add_child(body)
 	body.position = Vector3(p.x, height_at(p.x, p.y) + size.y * 0.5 - 0.15, p.y)
-	body.rotation.y = atan2(-p.x, -p.y) + randf_range(-0.6, 0.6)
+	body.rotation.y = (atan2(-p.x, -p.y) + randf_range(-0.6, 0.6)) if is_nan(yaw) else yaw
 
 # ---------------------------------------------------------------- ondas
 func alive_count() -> int:
@@ -306,6 +352,9 @@ func _start_wave() -> void:
 	var a := randf() * TAU
 	ballistics.wind = Vector3(cos(a), 0.0, sin(a)) * randf_range(0.5, minf(3.0 + w * 1.1, 11.0))
 	if w > 1: player.resupply()
+	if w % 5 == 0:
+		player.ultimate += 1
+		Game.message.emit("ATAQUE AÉREO DISPONÍVEL  [B]", Color(1.0, 0.5, 0.2))
 	state = "wave"
 	Game.message.emit("ONDA %d" % w, Color(1.0, 0.85, 0.35))
 

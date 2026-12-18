@@ -1,0 +1,11 @@
+ASSETS DO PROJETO
+=================
+nature/   Stylized Nature MegaKit (Quaternius) - licença CC0 (veja o arquivo de licença do kit).
+          Texturas reduzidas para 1024 px (normais 512 px) para economizar memória.
+guns/     Guns & Explosives (FBX + texturas PBR). Texturas reduzidas para 1024 px (armas) e 512 px (explosivos).
+          Carregados sob demanda: só a arma/explosivo em uso fica na memória.
+enemies/  Gangster Pixel Character Sprite Sheets Pack (Craftpix, licença gratuita - veja enemies/LICENCA.txt).
+          Sprites 128x128 usados como billboards animados.
+
+Modelos ainda sem uso no jogo: Flare_Gun (pistola de sinalização).
+Para trocar a aparência de uma arma, edite a chave "model" em scripts/weapons.gd.

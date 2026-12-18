@@ -6,21 +6,24 @@ const Grenade = preload("res://scripts/grenade.gd")
 const TYPES := {
 	"rifleman": {"name": "Fuzileiro", "hp": 100.0, "speed": 3.4, "color": Color(0.3, 0.36, 0.2), "rate": 2.6,
 		"dmg": 11.0, "rmin": 55.0, "rmax": 110.0, "helmet": false, "points": 100, "acc": 0.010, "burst": 1,
-		"aim": 0.7, "styles": ["cover", "cover", "assault", "flank"]},
+		"aim": 0.7, "styles": ["cover", "cover", "assault", "flank"], "sheets": ["g1", "g3"], "tint": Color(1, 1, 1), "scale": 1.0},
 	"runner": {"name": "Corredor", "hp": 55.0, "speed": 6.0, "color": Color(0.5, 0.32, 0.2), "rate": 1.6,
-		"dmg": 7.0, "rmin": 18.0, "rmax": 40.0, "helmet": false, "points": 120, "acc": 0.02, "burst": 2,
-		"aim": 0.5, "styles": ["assault", "flank"]},
+		"dmg": 16.0, "rmin": 2.0, "rmax": 2.0, "helmet": false, "points": 120, "acc": 0.02, "burst": 1,
+		"aim": 0.5, "styles": ["charge"], "sheets": ["g2"], "tint": Color(1, 1, 1), "scale": 1.0, "melee": true},
 	"heavy": {"name": "Pesado", "hp": 240.0, "speed": 2.1, "color": Color(0.24, 0.25, 0.3), "rate": 1.4,
 		"dmg": 15.0, "rmin": 60.0, "rmax": 110.0, "helmet": true, "points": 250, "acc": 0.009, "burst": 3,
-		"aim": 0.9, "styles": ["assault"]},
+		"aim": 0.9, "styles": ["assault"], "sheets": ["g1"], "tint": Color(0.7, 0.78, 1.0), "scale": 1.12},
 	"grenadier": {"name": "Granadeiro", "hp": 90.0, "speed": 3.0, "color": Color(0.5, 0.2, 0.18), "rate": 3.2,
 		"dmg": 10.0, "rmin": 50.0, "rmax": 85.0, "helmet": false, "points": 180, "acc": 0.012, "burst": 1,
-		"aim": 0.7, "styles": ["cover", "assault"]},
+		"aim": 0.7, "styles": ["cover", "assault"], "sheets": ["g3"], "tint": Color(1.0, 0.72, 0.6), "scale": 1.0},
 	"sniper": {"name": "Atirador", "hp": 70.0, "speed": 2.6, "color": Color(0.2, 0.26, 0.18), "rate": 5.0,
 		"dmg": 42.0, "rmin": 135.0, "rmax": 185.0, "helmet": false, "points": 300, "acc": 0.0015, "burst": 1,
-		"aim": 1.5, "styles": ["sniper"]},
+		"aim": 1.5, "styles": ["sniper"], "sheets": ["g3"], "tint": Color(0.62, 0.85, 0.62), "scale": 1.0},
 }
 static var _cache := {}
+static var _tex := {}
+const FRAME := 128
+const FPS := {"Idle": 8.0, "Walk": 10.0, "Run": 15.0, "Shot": 16.0, "Hurt": 12.0, "Dead": 10.0, "Attack": 12.0, "Attack_1": 12.0, "Attack_2": 12.0, "Attack_3": 12.0, "Recharge": 14.0}
 
 var type := "rifleman"
 var cfg: Dictionary = {}
@@ -60,11 +63,19 @@ var sep := Vector3.ZERO
 var sep_t := 0.0
 var mv := Vector3.ZERO
 var vis: Node3D
+var spr: Sprite3D
+var sheet := "g1"
+var anim := ""
+var anim_clock := 0.0
+var anim_loop := true
+var anim_lock := 0.0
+var facing_right := true
+var stun_t := 0.0
+var panic_t := 0.0
+var melee_t := 0.0
 var col: CollisionShape3D
 var cap: CapsuleShape3D
 var glint: MeshInstance3D
-var leg_l: Node3D
-var leg_r: Node3D
 
 func setup(t: String) -> void:
 	type = t
@@ -73,6 +84,8 @@ func setup(t: String) -> void:
 	max_hp = hp
 	var st: Array = cfg["styles"]
 	style = st[randi() % st.size()]
+	var sh: Array = cfg["sheets"]
+	sheet = sh[randi() % sh.size()]
 
 func _ready() -> void:
 	add_to_group("enemy")
@@ -85,7 +98,14 @@ func _ready() -> void:
 	strafe = 1.0 if randf() < 0.5 else -1.0
 	_build()
 
-# ---------------------------------------------------------------- modelo
+# ---------------------------------------------------------------- modelo (sprite billboard)
+static func _sheet_tex(sh: String, anim_name: String) -> Texture2D:
+	var key := sh + "/" + anim_name
+	if _tex.has(key): return _tex[key]
+	var path := "res://assets/enemies/%s/%s.png" % [sh, anim_name]
+	_tex[key] = load(path) if ResourceLoader.exists(path) else null
+	return _tex[key]
+
 static func _mat(key: String, c: Color, rough := 0.9, emit := false) -> StandardMaterial3D:
 	if _cache.has(key): return _cache[key]
 	var m := StandardMaterial3D.new()
@@ -99,14 +119,6 @@ static func _mat(key: String, c: Color, rough := 0.9, emit := false) -> Standard
 	_cache[key] = m
 	return m
 
-static func _bx(x: float, y: float, z: float) -> BoxMesh:
-	var key := "bx%.2f_%.2f_%.2f" % [x, y, z]
-	if _cache.has(key): return _cache[key]
-	var m := BoxMesh.new()
-	m.size = Vector3(x, y, z)
-	_cache[key] = m
-	return m
-
 static func _sp(r: float) -> SphereMesh:
 	var key := "sp%.2f" % r
 	if _cache.has(key): return _cache[key]
@@ -114,14 +126,6 @@ static func _sp(r: float) -> SphereMesh:
 	m.radius = r; m.height = r * 2.0; m.radial_segments = 8; m.rings = 4
 	_cache[key] = m
 	return m
-
-func _part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
 
 func _build() -> void:
 	cap = CapsuleShape3D.new()
@@ -133,27 +137,59 @@ func _build() -> void:
 	add_child(col)
 	vis = Node3D.new()
 	add_child(vis)
-	var cloth := _mat("cloth_" + type, cfg["color"])
-	var pants := _mat("pants_" + type, (cfg["color"] as Color).darkened(0.35))
-	var dark := _mat("dark", Color(0.1, 0.1, 0.1), 0.6)
-	var skin := _mat("skin", Color(0.75, 0.58, 0.45))
-	_part(vis, _bx(0.5, 0.62, 0.3), Vector3(0, 1.15, 0), cloth)
-	_part(vis, _sp(0.12), Vector3(0, 1.62, 0), skin)
-	leg_l = Node3D.new(); leg_l.position = Vector3(-0.12, 0.85, 0); vis.add_child(leg_l)
-	leg_r = Node3D.new(); leg_r.position = Vector3(0.12, 0.85, 0); vis.add_child(leg_r)
-	_part(leg_l, _bx(0.18, 0.85, 0.2), Vector3(0, -0.42, 0), pants)
-	_part(leg_r, _bx(0.18, 0.85, 0.2), Vector3(0, -0.42, 0), pants)
-	_part(vis, _bx(0.12, 0.12, 0.5), Vector3(-0.28, 1.25, -0.2), cloth)
-	_part(vis, _bx(0.12, 0.12, 0.4), Vector3(0.25, 1.25, -0.2), cloth)
-	_part(vis, _bx(0.07, 0.09, 0.85), Vector3(0.0, 1.27, -0.45), dark)
-	_part(vis, _sp(0.135), Vector3(0, 1.67, 0), _mat("hat_" + type, (cfg["color"] as Color).darkened(0.5), 0.6)).scale = Vector3(1, 0.6, 1)
-	if cfg["helmet"]:
-		_part(vis, _bx(0.56, 0.5, 0.06), Vector3(0, 1.15, -0.17), _mat("plate", Color(0.3, 0.3, 0.33), 0.4))
-		base_scale = 1.12
+	base_scale = float(cfg["scale"])
+	var ps := 1.8 / 70.0                       # 70 px de altura útil = 1,8 m
+	spr = Sprite3D.new()
+	spr.pixel_size = ps
+	spr.position.y = 64.0 * ps                 # pés na base do quadro
+	spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	spr.shaded = true
+	spr.double_sided = true
+	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spr.modulate = cfg["tint"]
+	vis.add_child(spr)
 	vis.scale = Vector3.ONE * base_scale
-	glint = _part(vis, _sp(0.05), Vector3(0, 1.27, -0.9), _mat("glint", Color(1.0, 0.15, 0.1), 0.5, true))
-	glint.visible = false
+	_play("Idle")
+	glint = MeshInstance3D.new()
+	glint.mesh = _sp(0.05)
+	glint.material_override = _mat("glint", Color(1.0, 0.15, 0.1), 0.5, true)
+	glint.position = Vector3(0, 1.2, -0.45)
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glint.visible = false
+	vis.add_child(glint)
+
+## Troca/toca uma animação da folha de sprites (cada quadro 128x128).
+func _play(a: String, loop := true, lock := 0.0) -> void:
+	if a == anim: return
+	var t := _sheet_tex(sheet, a)
+	if t == null: return
+	anim = a
+	anim_loop = loop
+	anim_clock = 0.0
+	anim_lock = lock
+	spr.texture = t
+	spr.hframes = maxi(1, t.get_width() / FRAME)
+	spr.frame = 0
+
+func _tick_anim(delta: float) -> void:
+	anim_clock += delta
+	anim_lock = maxf(0.0, anim_lock - delta)
+	var n := spr.hframes
+	var f := int(anim_clock * float(FPS.get(anim, 10.0)))
+	spr.frame = (f % n) if anim_loop else mini(f, n - 1)
+
+func _update_facing() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var right := cam.global_transform.basis.x
+	var lat := velocity.dot(right)
+	if absf(lat) > 0.4:
+		facing_right = lat > 0.0
+	else:
+		facing_right = (global_position - cam.global_position).dot(right) < 0.0   # de frente para o centro
+	spr.flip_h = not facing_right
 
 func _apply_crouch() -> void:
 	cap.height = 1.2 if crouched else 1.8
@@ -162,10 +198,21 @@ func _apply_crouch() -> void:
 
 # ---------------------------------------------------------------- IA
 func _physics_process(delta: float) -> void:
-	if dead: return
+	if dead:
+		_tick_anim(delta)
+		return
 	anim_t += delta
 	state_t += delta
 	evade_cd -= delta
+	if stun_t > 0.0:                         # atordoado (granada de luz): sem tiro, sem movimento
+		stun_t -= delta
+		mv = Vector3.ZERO
+		aim_t = -1.0
+		burst_left = 0
+		glint.visible = false
+		_play("Hurt", true)
+		_move(delta)
+		return
 	var pp: Vector3 = Game.player_pos
 	var to_p := pp - global_position
 	var flat := Vector3(to_p.x, 0.0, to_p.z)
@@ -178,7 +225,17 @@ func _physics_process(delta: float) -> void:
 	_update_sep(delta)
 	mv = Vector3.ZERO
 	var spd: float = cfg["speed"]
+	if panic_t > 0.0:                        # em chamas: corre sem rumo
+		panic_t -= delta
+		mv = Vector3(sin(anim_t * 5.0 + float(get_instance_id() % 7)), 0.0, cos(anim_t * 4.0)) * spd * 1.5
+		aim_t = -1.0
+		burst_left = 0
+		glint.visible = false
+		_move(delta)
+		return
 	match state:
+		"charge": _st_charge(dir, side, dist, spd)
+		"melee": _st_melee(delta, dist)
 		"advance": _st_advance(dir, side, dist, spd)
 		"flank": _st_flank(dir, side, dist, spd)
 		"to_cover": _st_to_cover(spd)
@@ -201,9 +258,14 @@ func _move(delta: float) -> void:
 		strafe = -strafe
 		velocity += get_wall_normal().cross(Vector3.UP) * strafe * 2.0
 	var sp := Vector2(velocity.x, velocity.z).length()
-	var sw := sin(anim_t * (4.0 + sp * 1.6)) * 0.8 * clampf(sp / 3.0, 0.0, 1.0)
-	leg_l.rotation.x = sw
-	leg_r.rotation.x = -sw
+	_update_facing()
+	if anim_lock <= 0.0:
+		if state == "melee": pass
+		elif sp > 4.2 or state == "evade": _play("Run")
+		elif sp > 0.6: _play("Walk")
+		elif state == "hide": _play("Recharge" if sheet != "g2" else "Idle")
+		else: _play("Idle")
+	_tick_anim(delta)
 	if flash_t > 0.0:
 		flash_t -= delta
 		glint.visible = flash_t > 0.0 or aim_t >= 0.0
@@ -229,7 +291,7 @@ func _update_los(delta: float, pp: Vector3) -> void:
 	los_t = 0.3
 	var head := global_position + Vector3.UP * (1.0 if crouched else 1.6)
 	var q := PhysicsRayQueryParameters3D.create(head, pp, 1)
-	has_los = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	has_los = get_world_3d().direct_space_state.intersect_ray(q).is_empty() and not Game.in_smoke(head, pp)
 
 ## Detecta que o jogador está mirando nele (luneta) -> reage (esquiva/cobertura).
 func _update_aware(delta: float, pp: Vector3, dist: float) -> void:
@@ -309,9 +371,38 @@ func _find_cover() -> bool:
 	peek_pt = cp2 + best.global_transform.basis.x * sgn * (size2.x * 0.5 + 0.8) + behind * (size2.z * 0.5 + 0.4)
 	return true
 
+# --- corpo a corpo (corredor)
+func _st_charge(dir: Vector3, side: Vector3, dist: float, spd: float) -> void:
+	mv = (dir + side * sin(anim_t * 2.0) * 0.25).normalized() * spd
+	if dist < 2.4:
+		_set_state("melee")
+		melee_t = 0.3
+
+func _st_melee(delta: float, dist: float) -> void:
+	if dist > 3.2:
+		_set_state("charge")
+		return
+	melee_t -= delta
+	if melee_t <= 0.0:
+		melee_t = 1.1
+		var an := "Attack_%d" % (1 + randi() % 3)
+		anim = ""
+		_play(an, false, 0.55)
+		var scale_w := clampf(0.5 + 0.07 * Game.wave, 0.5, 1.2)
+		Game.player.take_damage(float(cfg["dmg"]) * scale_w, global_position)
+		Game.play_ui("hit", 2.0, 0.7)
+
+func stun(t: float) -> void:
+	stun_t = maxf(stun_t, t)
+
+func ignite(t: float) -> void:
+	panic_t = maxf(panic_t, t)
+
 # --- estados
 func _choose_tactic(dist: float) -> void:
 	match style:
+		"charge":
+			_set_state("charge")
 		"cover":
 			if _find_cover(): _set_state("to_cover")
 			else: _enter_fire()
@@ -454,11 +545,16 @@ func _shoot(dist: float) -> void:
 	Game.ballistics.fire(origin, d, wd, self, false, float(cfg["dmg"]) * scale_w)
 	Game.play_at("enemy", origin, 4.0 if type == "sniper" else 0.0, minf(dist / 343.0, 0.7))
 	flash_t = 0.07
+	anim = ""
+	_play("Shot", false, 0.3)
 
 func _throw_grenade(dist: float) -> void:
 	var g := Grenade.new()
+	g.setup("frag")
 	g.from_player = false
 	g.radius = 8.0
+	anim = ""
+	_play("Attack" if sheet == "g3" else "Attack_1", false, 0.5)
 	var tof := clampf(dist / 18.0, 1.3, 3.5)
 	var origin := global_position + Vector3.UP * 1.6
 	var off := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(3.5, 7.0)
@@ -492,6 +588,8 @@ func take_hit(dmg: float, pos: Vector3, dir: Vector3, from_player: bool, dist: f
 	if killed:
 		_die(dir, hs, dist, from_player)
 	else:
+		anim = ""
+		_play("Hurt", false, 0.35)
 		velocity += dir * 1.5
 		_alert_nearby()
 		if hp < max_hp * 0.35 and type != "heavy" and not retreating and not (state in ["to_cover", "hide", "back"]):
@@ -512,7 +610,6 @@ func _die(dir: Vector3, hs: bool, dist: float, from_player: bool) -> void:
 	add_to_group("corpse")
 	_release_cover()
 	col.set_deferred("disabled", true)
-	set_physics_process(false)
 	glint.visible = false
 	var pts := int(cfg["points"])
 	if hs: pts += 100
@@ -520,8 +617,9 @@ func _die(dir: Vector3, hs: bool, dist: float, from_player: bool) -> void:
 	Game.enemy_killed.emit({"points": pts, "headshot": hs, "dist": dist, "name": cfg["name"], "fp": from_player})
 	if hs and from_player and dist > 60.0:
 		Game.killcam.emit(global_position + Vector3.UP * 1.6, dir)
+	anim = ""
+	_play("Dead", false, 99.0)
 	var tw := create_tween()
-	tw.tween_property(vis, "rotation:x", 1.5, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_interval(5.0)
-	tw.tween_property(self, "position:y", position.y - 0.8, 1.5)
+	tw.tween_interval(6.0)
+	tw.tween_property(spr, "modulate:a", 0.0, 1.5)
 	tw.tween_callback(queue_free)

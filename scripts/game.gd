@@ -11,6 +11,7 @@ signal shake(amount: float)
 signal suppressed(amount: float)
 signal killcam(pos: Vector3, dir: Vector3)
 signal message(text: String, color: Color)
+signal screen_flash(amount: float)
 
 const SAVE_PATH := "user://strungshartz.cfg"
 
@@ -25,6 +26,7 @@ var kills := 0
 var headshots := 0
 var longest := 0.0
 var wave := 0
+var smokes: Array = []      # [posição, raio, fim_ms]
 
 var player_pos := Vector3.ZERO
 var player
@@ -51,6 +53,7 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- fluxo
 func new_run() -> void:
+	smokes.clear()
 	score = 0; kills = 0; headshots = 0; longest = 0.0; wave = 0
 
 func start_game() -> void:
@@ -69,6 +72,17 @@ func record_score() -> void:
 	if score > high_score: high_score = score
 	if wave > high_wave: high_wave = wave
 	save_data()
+
+## true se o segmento a-b atravessa alguma nuvem de fumaça ativa.
+func in_smoke(a: Vector3, b: Vector3) -> bool:
+	var now := Time.get_ticks_msec()
+	var i := smokes.size() - 1
+	while i >= 0:
+		if now > int(smokes[i][2]): smokes.remove_at(i)
+		i -= 1
+	for sm in smokes:
+		if not Geometry3D.segment_intersects_sphere(a, b, sm[0], sm[1]).is_empty(): return true
+	return false
 
 # ---------------------------------------------------------------- salvar
 func save_data() -> void:
@@ -113,6 +127,9 @@ func _setup_input() -> void:
 	_key("hold_breath", KEY_SHIFT)
 	_key("cycle_zoom", KEY_Z)
 	_key("pause", KEY_ESCAPE)
+	_key("grenade_next", KEY_T)
+	_key("detonate", KEY_F)
+	_key("ultimate", KEY_B)
 	var nums := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
 	for i in nums.size():
 		_key("weapon_%d" % (i + 1), nums[i])
