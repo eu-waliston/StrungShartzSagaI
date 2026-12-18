@@ -1,0 +1,30 @@
+extends Resource
+class_name WeaponViewProfile
+## Perfil visual individual. Abra o .tres correspondente em resources/viewmodels/
+## para ajustar cada arma pelo Inspector sem alterar scripts.
+
+@export_group("Modelo original")
+@export var model_id: String = "AK-47"
+@export_range(0.01, 4.0, 0.01) var model_scale: float = 1.0
+@export var model_rotation_degrees: Vector3 = Vector3.ZERO
+@export var hide_nodes: PackedStringArray = PackedStringArray()
+@export var tint_enabled: bool = false
+@export var tint_color: Color = Color.WHITE
+
+@export_group("Rig das mãos")
+@export_enum("ak", "smg45", "c19") var rig_kind: String = "ak"
+@export var two_handed: bool = true
+## X = fração de profundidade, Y = fração de altura, Z = ajuste horizontal em metros.
+@export var right_grip: Vector3 = Vector3(0.35, 0.20, 0.0)
+@export var left_grip: Vector3 = Vector3(0.65, 0.30, 0.0)
+@export var grip_offset: Vector3 = Vector3.ZERO
+@export_range(0.1, 3.0, 0.01) var grip_scale_multiplier: float = 1.0
+
+@export_group("Posição em primeira pessoa")
+@export_range(0.1, 1.5, 0.01) var viewmodel_scale: float = 0.48
+@export var hip_position: Vector3 = Vector3(0.02, -0.30, -0.28)
+@export var horizontal_center_offset: float = 0.0
+@export var viewmodel_rotation_degrees: Vector3 = Vector3.ZERO
+@export_range(0.0, 1.0, 0.01) var ads_height_ratio: float = 0.88
+@export_range(0.0, 1.0, 0.01) var ads_depth_ratio: float = 0.62
+@export var sight_height: float = 0.058

@@ -1,41 +1,56 @@
-# Refatoração do viewmodel
+# Viewmodel FPS: rigs e armas originais
 
-O viewmodel agora separa as responsabilidades:
+## Arquitetura
 
-- `RigHands` carrega o rig PSX e controla as animações. O ponto de origem é calculado pelo osso camera do Skeleton3D: usamos somente sua posição de repouso para remover o deslocamento vertical de autoria, sem aplicar a rotação lateral desse osso ao viewmodel FPS.
-- `WeaponRoot` posiciona cada modelo de arma sem deformar ou redimensionar o rig.
-- `AssetsLib` carrega armas do pack Quaternius mantendo os materiais importados.
-- `weapons.gd` mantém os atributos de gameplay e guarda apenas o perfil visual de cada arma.
+O viewmodel utiliza somente os assets que já faziam parte do jogo:
 
-## Importar os assets
+- Mãos e animações: `addons/fps-hands/`.
+- Armas: modelos FBX e texturas PBR em `assets/guns/`.
+- Controlador único: `scripts/hands_rig.gd`.
+- Perfis editáveis: `resources/viewmodels/*.tres`.
 
-Os arquivos binários dos packs são distribuídos separadamente dos scripts. Execute na raiz do projeto:
+A integração PSX/Quaternius e os fallbacks de braços e armas procedurais foram removidos. Não existe alternância entre sistemas de mãos em tempo de execução.
 
-```bash
-python3 tools/import_viewmodel_assets.py \
-  --arms-zip "/caminho/psx-first-person-arms-free-game-assets.zip" \
-  --guns-zip "/caminho/Ultimate Gun Pack by Quaternius.zip"
-```
+## Responsabilidades
 
-O importador copia o rig animado para `assets/first_person/arms_rig.glb` e os nove modelos FBX selecionados para `assets/weapons/quaternius/`. Abra o projeto no Godot 4.3+ e aguarde a importação automática.
+### `hands_rig.gd`
 
-## Perfis visuais
+Seleciona o rig antigo por categoria (`ak`, `smg45`, `c19` ou `knife`), preserva o transform de importação, oculta a arma de demonstração, ativa o AnimationTree e encaixa o modelo FBX do jogo nas palmas do esqueleto.
 
-Cada entrada em `scripts/weapons.gd` usa:
+Animações utilizadas: `take`, `idle`, `fire`, `reload` e `reload_full`, conforme os estados existentes nos rigs.
 
-- `model`: identificador `q:<nome-do-arquivo-sem-extensão>`.
-- `legacy_model`: fallback para os modelos FBX que já existiam no projeto.
-- `view_length`: comprimento visual desejado em unidades do mundo.
-- `view_position`: posição do socket no espaço do viewmodel.
+### `weapon_view_profile.gd`
 
-O pack Quaternius usa o eixo X como eixo longitudinal nos modelos selecionados, com o cano no sentido +X. O código aplica uma rotação de 90° em Y para orientar o cano para -Z, a direção frontal da câmera Godot. O rig PSX é escalado para 0,36 e deslocado para dentro do campo de visão; os sockets das armas usam posição aproximada (0.057, -0.16, -0.58) no espaço local da câmera do jogo. Ajuste essa posição por arma conforme o enquadramento real. Ajustes específicos podem usar `view_rotation_degrees`, `view_socket_rotation_degrees`, `muzzle_positive_x` e `sight_height`.
+Cada arquivo `.tres` define um perfil independente, editável pelo Inspector:
 
-## Animações do rig PSX
+| Grupo | Ajustes |
+|---|---|
+| Modelo original | ID FBX, escala, rotação, nós ocultos e tonalização |
+| Rig das mãos | categoria, empunhadura de uma/duas mãos, grip direito/esquerdo e offset |
+| Posição FPS | escala do viewmodel, posição hip-fire, centralização, rotação e referência ADS |
 
-O rig usa os clips existentes no GLB: `finger_gun_idle`, `finger_gun_fire`, `finger_gun_fix`, `guard_draw`, `knife_draw`, `knife_idle` e `knife_hit_01`. O sistema retorna à pose idle quando uma animação de ação termina.
+Nos vetores `right_grip` e `left_grip`, X representa a fração de profundidade, Y a fração de altura e Z um offset horizontal em metros.
 
-Se o GLB ainda não estiver importado, o código mantém o addon de mãos anterior como fallback. Isso permite abrir o projeto antes de executar o importador, sem perder o viewmodel atual.
+## Perfis de armas
 
-## Créditos e licenças
+| Perfil | Modelo original | Rig |
+|---|---|---|
+| `sr44.tres` | Sniper | AK |
+| `m81.tres` | M4A1 | AK |
+| `vk9.tres` | AK-47 | AK |
+| `p9.tres` | Pistol_MK | C19 |
+| `s12.tres` | Shotgun | AK |
+| `ax50.tres` | Sniper ampliado | AK |
+| `mp7.tres` | GreaseGun | SMG45 |
+| `lmg.tres` | Suomi_KP | AK |
+| `mag44.tres` | Luger | C19 |
 
-Consulte `assets/first_person/ASSET_CREDITS.md` e `assets/weapons/quaternius/License.txt` após importar os arquivos. O pack Quaternius fornecido declara CC0 1.0 Universal. O pack PSX First Person Arms fornecido é identificado como CC0 na página do autor.
+## Fluxo de validação
+
+1. Abrir o projeto e aguardar a importação dos FBX existentes.
+2. Executar o jogo pelo editor Godot.
+3. Testar as nove armas, incluindo saque, idle, disparo, recarga e ADS.
+4. Testar o arremesso de granadas com o rig da faca.
+5. Ajustar cada recurso `.tres` pelo Inspector e validar novamente.
+
+A confirmação visual final precisa ser realizada no Godot Editor; este ambiente de edição do repositório não possui a engine para renderizar e inspecionar as poses em execução.
