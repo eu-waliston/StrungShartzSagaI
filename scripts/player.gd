@@ -8,13 +8,12 @@ const Arms = preload("res://scripts/arms.gd")
 const RigHands = preload("res://scripts/rig_hands.gd")
 ## Jogador parado: mira, sway, respiração, recuo, recarga, troca de armas, granadas.
 
-const YAW_LIMIT := 105.0
 
 ## ---- Visual em 1ª pessoa (mãos animadas do addon fps-hands) -----------------------------
 ## Para ajustar o "tamanho" e a "distância" das armas, mexa só nestes valores:
 const RIG_ON := true                              # false = volta aos braços antigos feitos em código
-const RIG_SCALE := 0.60                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
-const RIG_HIP := Vector3(0.10, -0.40, -0.26)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
+const RIG_SCALE := 0.54                           # tamanho de braços+arma (antes ~0.44; maior = arma maior)
+const RIG_HIP := Vector3(0.08, -0.34, -0.30)      # onde a arma fica na tela (direita, baixo, frente), em tamanho real
 const THROW_ANIM := 0.5                           # duração da animação do arremesso (s)
 
 class Hitbox extends StaticBody3D:
@@ -275,7 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var f: float = cur_fov / float(Game.settings["fov"])
 		var s: float = float(Game.settings["sens"]) * f   # graus por pixel
 		var rel := (event as InputEventMouseMotion).relative
-		yaw = clampf(yaw - rel.x * s, -YAW_LIMIT, YAW_LIMIT)
+		yaw -= rel.x * s
 		var inv := -1.0 if Game.settings["invert"] else 1.0
 		pitch = clampf(pitch - rel.y * s * inv, -22.0, 35.0)
 	elif scoped and event.is_action_pressed("zoom_in"):

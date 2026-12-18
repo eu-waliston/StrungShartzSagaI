@@ -378,10 +378,11 @@ func _spawn_enemy() -> void:
 	var t := _pick_type()
 	var e := Enemy.new()
 	e.setup(t)
-	var ang := deg_to_rad(randf_range(-75.0, 75.0))
-	if randf() < 0.18:
-		ang = deg_to_rad(randf_range(80.0, 105.0) * (1.0 if randf() < 0.5 else -1.0))
-	var r := randf_range(70.0, 130.0) if t == "runner" else randf_range(95.0, 175.0)
+	# Prioriza entradas no campo de visão; flancos continuam possíveis, mas menos frequentes.
+	var ang := deg_to_rad(randf_range(-58.0, 58.0))
+	if randf() < 0.12:
+		ang = deg_to_rad(randf_range(65.0, 92.0) * (1.0 if randf() < 0.5 else -1.0))
+	var r := randf_range(58.0, 105.0) if t == "runner" else randf_range(72.0, 132.0)
 	if t == "sniper":
 		r = randf_range(150.0, 185.0)
 		ang = deg_to_rad(randf_range(-60.0, 60.0))
