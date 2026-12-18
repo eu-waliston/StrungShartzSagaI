@@ -84,18 +84,18 @@ A cena inicial do projeto é o menu principal.
 
 ## 🧩 Viewmodel: mãos e armas originais
 
-O jogo utiliza os rigs animados originais do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX com materiais PBR de `assets/guns/`. Um controlador compartilhado atende todas as armas. Ele lê as posições reais das palmas por meio de `BoneAttachment3D`, que acompanha os ossos do `Skeleton3D`, e resolve a pose da arma no espaço do socket do rig. A arma de demonstração embutida nos rigs fica oculta.
+O jogo utiliza os rigs animados originais do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX com materiais PBR de `assets/guns/`. Um controlador compartilhado atende todas as armas. A arma mantém sua pose e escala de viewmodel; os braços são ajustados para alcançar os pontos de empunhadura por meio de `TwoBoneIK3D`, executado pelo ciclo de `SkeletonModifier3D` depois da animação. Os alvos usam os ossos `R_wrist` e `L_wrist`, que são as raízes das mãos e dos dedos. A arma de demonstração embutida nos rigs fica oculta.
 
 O padrão é semântico e comum ao arsenal:
 
 - **Uma mão:** pistolas e armas de empunhadura principal única usam somente o anchor da mão direita.
 - **Duas mãos:** rifles, carabinas, escopetas e submetralhadoras usam a mão direita como empunhadura principal e a esquerda como apoio.
 - **Escala preservada:** o modelo é normalizado pelo tamanho de referência do rig. A distância entre as mãos orienta a arma, mas não estica nem aumenta o modelo para forçar o encaixe.
-- **Eixos corretos:** os anchors dos ossos são convertidos para o espaço do socket, e a correção de roll usa o vetor vertical do mundo convertido para esse mesmo espaço.
+- **Mãos seguindo a arma:** os pontos de empunhadura são convertidos para o espaço do esqueleto e usados como alvos das cadeias de braço. A animação original continua controlando os dedos.
 
 O sistema está concentrado em:
 
-- `scripts/hands_rig.gd`: cria anchors de osso, controla as animações e calcula a transformação comum de encaixe.
+- `scripts/hands_rig.gd`: identifica as cadeias dos braços, cria alvos de empunhadura e aplica `TwoBoneIK3D` depois da animação, controlando também o ciclo de recarga.
 - `scripts/weapon_view_profile.gd`: define o modo de empunhadura e os ajustes visuais editáveis.
 - `resources/viewmodels/`: um perfil `.tres` por arma, com anchors no mesmo padrão de coordenadas.
 - `scripts/assets_lib.gd`: carrega os FBX originais e materiais PBR.
