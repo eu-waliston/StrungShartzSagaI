@@ -31,6 +31,8 @@ Cada arquivo `.tres` define um perfil independente, editável pelo Inspector:
 
 Nos vetores `right_grip` e `left_grip`, X representa a fração de profundidade, Y a fração de altura e Z um offset horizontal em metros.
 
+O enquadramento padrão usa `hip_position = Vector3(0.02, -0.30, -0.58)`. Um valor Z mais negativo afasta o conjunto da câmera; a mesma profundidade é preservada durante ADS para manter o alinhamento da mira.
+
 ## Perfis de armas
 
 | Perfil | Modelo original | Rig |
@@ -43,7 +45,7 @@ Nos vetores `right_grip` e `left_grip`, X representa a fração de profundidade,
 | `ax50.tres` | Sniper ampliado | AK |
 | `mp7.tres` | GreaseGun | SMG45 |
 | `lmg.tres` | Suomi_KP | AK |
-| `mag44.tres` | Luger | C19 |
+| `mag44.tres` | Flare Gun | C19 |
 
 ## Fluxo de validação
 
