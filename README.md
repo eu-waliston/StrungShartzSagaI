@@ -82,35 +82,34 @@ A AX-50 possui capacidade de atravessar alvos, enquanto cada arma apresenta par�
 
 A cena inicial do projeto é o menu principal.
 
-## 🧩 Viewmodel: mãos e arsenal 3D
+## 🧩 Viewmodel: mãos e armas originais
 
-O viewmodel usa um rig de braços PSX animado e modelos de armas Quaternius. O osso camera do esqueleto fornece apenas a altura de referência do rig; sua rotação lateral não é aplicada ao viewmodel FPS. As mãos cuidam das animações, enquanto cada arma possui um socket visual independente, normalizado pelo comprimento do modelo. Isso evita escalar o personagem para compensar diferenças entre FBX.
+O jogo utiliza os rigs animados originais do addon **FPS Hands** em `addons/fps-hands/` e os modelos FBX com materiais PBR de `assets/guns/`. Os rigs de rifles, submetralhadoras, pistolas e faca são selecionados por categoria; a arma visível do jogo é encaixada nos pontos de empunhadura do esqueleto. A arma de demonstração embutida nos rigs fica oculta.
 
-Os arquivos binários dos packs são importados localmente com o utilitário incluído:
+O sistema está concentrado em:
 
-```bash
-python3 tools/import_viewmodel_assets.py \
-  --arms-zip "/caminho/psx-first-person-arms-free-game-assets.zip" \
-  --guns-zip "/caminho/Ultimate Gun Pack by Quaternius.zip"
-```
+- `scripts/hands_rig.gd`: carrega os rigs, controla as animações e encaixa a arma.
+- `scripts/weapon_view_profile.gd`: define os ajustes visuais editáveis.
+- `resources/viewmodels/`: um perfil `.tres` independente por arma.
+- `scripts/assets_lib.gd`: carrega os FBX originais e materiais PBR.
 
-O comando copia o rig para `assets/first_person/arms_rig.glb` e os modelos de armas para `assets/weapons/quaternius/`. Em seguida, abra o projeto no Godot 4.3+ e aguarde a importação automática dos arquivos.
+### Ajustar pelo Inspector
 
-Os perfis visuais ficam em `scripts/weapons.gd`. `view_length` controla o comprimento final da arma, `view_position` posiciona o socket e `view_rotation_degrees` permite corrigir modelos com orientação diferente. Os atributos de dano, munição, recuo, cadência e balística permanecem independentes desses ajustes visuais.
+Abra `resources/viewmodels/` no FileSystem do Godot e selecione, por exemplo, `vk9.tres`. No Inspector, altere escala, pontos de empunhadura, offset do encaixe, posição hip-fire, rotação e referência ADS. Cada arma tem seu próprio perfil, então o ajuste de uma não desloca as outras.
 
-Enquanto os novos assets não forem importados, o jogo mantém o addon de mãos e os modelos antigos como fallback. Consulte [a documentação da refatoração do viewmodel](docs/VIEWMODEL_REFACTOR.md) para detalhes de importação, animações, perfis e licenças.
+Dano, munição, cadência, recuo, dispersão e balística continuam separados em `scripts/weapons.gd`. Os assets existentes em `addons/fps-hands/` e `assets/guns/` são usados diretamente; não é necessário importar um novo pacote de mãos ou armas.
 
 ## 🗂️ Estrutura do projeto
 
 ```text
 StrungShartzSagaI/
-├── assets/
-│   ├── first_person/  # Rig PSX e créditos (importados localmente)
-│   └── weapons/       # Modelos externos e pack Quaternius
+├── addons/fps-hands/  # Rigs e animações originais de mãos
+├── assets/guns/       # Modelos FBX e texturas PBR originais
+├── resources/
+│   └── viewmodels/    # Perfis visuais individuais por arma
 ├── docs/              # Documentação técnica
 ├── scenes/            # Cenas do jogo
 ├── scripts/           # Lógica, sistemas e mecânicas
-├── tools/             # Utilitários de importação e manutenção
 ├── icon.svg           # Ícone do projeto
 ├── project.godot      # Configuração principal da Godot
 └── README.md
@@ -135,7 +134,7 @@ As opções podem ser ajustadas no menu do jogo e são armazenadas localmente:
 - **Engine:** Godot Engine 4.3+
 - **Linguagem:** GDScript
 - **Renderização:** Forward+
-- **Modelos externos:** GLB e FBX
+- **Modelos de armas:** FBX com materiais PBR e FBX
 
 ## 📌 Desenvolvimento
 

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponViewProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_view_profile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "GreaseGun"
+model_scale = 1.0
+model_rotation_degrees = Vector3(0, 0, 0)
+tint_enabled = false
+rig_kind = "smg45"
+two_handed = true
+right_grip = Vector3(0.38, 0.30, 0.0)
+left_grip = Vector3(0.62, 0.50, 0.0)
+grip_offset = Vector3(0, 0, 0)
+grip_scale_multiplier = 1.0
+viewmodel_scale = 0.48
+hip_position = Vector3(0.02, -0.30, -0.28)
+horizontal_center_offset = 0.0
+viewmodel_rotation_degrees = Vector3(0, 0, 0)
+ads_height_ratio = 0.88
+ads_depth_ratio = 0.62
+sight_height = 0.058
