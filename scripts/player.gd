@@ -4,6 +4,7 @@ const Grenade = preload("res://scripts/grenade.gd")
 const AssetsLib = preload("res://scripts/assets_lib.gd")
 const Strike = preload("res://scripts/strike.gd")
 const HandsRig = preload("res://scripts/hands_rig.gd")
+const WeaponViewProfile = preload("res://scripts/weapon_view_profile.gd")
 ## Jogador parado: mira, sway, respiração, recuo, recarga, troca de armas, granadas.
 
 
@@ -102,7 +103,7 @@ var flash: MeshInstance3D
 var rig
 var rig_hip := Vector3.ZERO
 var rig_ads := Vector3.ZERO
-var current_view_profile
+var current_view_profile: WeaponViewProfile
 
 var thr: Node3D
 var thr_rig
@@ -128,7 +129,7 @@ func _build_viewmodel() -> void:
 	flash = null
 	rig_hip = Vector3.ZERO
 	rig_ads = Vector3.ZERO
-	current_view_profile = weapon().get("view_profile")
+	current_view_profile = weapon().get("view_profile") as WeaponViewProfile
 	if current_view_profile == null:
 		push_error("A arma %s não possui perfil visual." % weapon().get("id", "unknown"))
 		vm = null
