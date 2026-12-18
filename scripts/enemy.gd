@@ -5,17 +5,17 @@ const Grenade = preload("res://scripts/grenade.gd")
 
 const TYPES := {
 	"rifleman": {"name": "Fuzileiro", "hp": 100.0, "speed": 3.4, "color": Color(0.3, 0.36, 0.2), "rate": 2.6,
-		"dmg": 11.0, "rmin": 55.0, "rmax": 110.0, "helmet": false, "points": 100, "acc": 0.010, "burst": 1,
-		"aim": 0.7, "styles": ["cover", "cover", "assault", "flank"], "sheets": ["g1", "g3"], "tint": Color(1, 1, 1), "scale": 1.0},
+		"dmg": 11.0, "rmin": 32.0, "rmax": 62.0, "helmet": false, "points": 100, "acc": 0.010, "burst": 1,
+		"aim": 0.7, "styles": ["assault", "assault", "assault", "flank", "cover"], "sheets": ["g1", "g3"], "tint": Color(1, 1, 1), "scale": 1.0},
 	"runner": {"name": "Corredor", "hp": 55.0, "speed": 6.0, "color": Color(0.5, 0.32, 0.2), "rate": 1.6,
 		"dmg": 16.0, "rmin": 2.0, "rmax": 2.0, "helmet": false, "points": 120, "acc": 0.02, "burst": 1,
 		"aim": 0.5, "styles": ["charge"], "sheets": ["g2"], "tint": Color(1, 1, 1), "scale": 1.0, "melee": true},
 	"heavy": {"name": "Pesado", "hp": 240.0, "speed": 2.1, "color": Color(0.24, 0.25, 0.3), "rate": 1.4,
-		"dmg": 15.0, "rmin": 60.0, "rmax": 110.0, "helmet": true, "points": 250, "acc": 0.009, "burst": 3,
-		"aim": 0.9, "styles": ["assault"], "sheets": ["g1"], "tint": Color(0.7, 0.78, 1.0), "scale": 1.12},
+		"dmg": 15.0, "rmin": 38.0, "rmax": 68.0, "helmet": true, "points": 250, "acc": 0.009, "burst": 3,
+		"aim": 0.9, "styles": ["assault", "assault", "cover"], "sheets": ["g1"], "tint": Color(0.7, 0.78, 1.0), "scale": 1.12},
 	"grenadier": {"name": "Granadeiro", "hp": 90.0, "speed": 3.0, "color": Color(0.5, 0.2, 0.18), "rate": 3.2,
-		"dmg": 10.0, "rmin": 50.0, "rmax": 85.0, "helmet": false, "points": 180, "acc": 0.012, "burst": 1,
-		"aim": 0.7, "styles": ["cover", "assault"], "sheets": ["g3"], "tint": Color(1.0, 0.72, 0.6), "scale": 1.0},
+		"dmg": 10.0, "rmin": 34.0, "rmax": 58.0, "helmet": false, "points": 180, "acc": 0.012, "burst": 1,
+		"aim": 0.7, "styles": ["assault", "assault", "cover"], "sheets": ["g3"], "tint": Color(1.0, 0.72, 0.6), "scale": 1.0},
 	"sniper": {"name": "Atirador", "hp": 70.0, "speed": 2.6, "color": Color(0.2, 0.26, 0.18), "rate": 5.0,
 		"dmg": 42.0, "rmin": 135.0, "rmax": 185.0, "helmet": false, "points": 300, "acc": 0.0015, "burst": 1,
 		"aim": 1.5, "styles": ["sniper"], "sheets": ["g3"], "tint": Color(0.62, 0.85, 0.62), "scale": 1.0},
@@ -476,6 +476,10 @@ func _st_back(spd: float) -> void:
 func _st_fire(delta: float, dist: float, dir: Vector3, side: Vector3, spd: float) -> void:
 	if not has_los:                     # sem linha de visão: aproxima até enxergar
 		mv = (dir + side * strafe * 0.4).normalized() * spd
+		return
+	# Mantém pressão sobre a posição do jogador antes de assumir uma linha de tiro.
+	if dist > want_range + 10.0:
+		mv = (dir + side * strafe * 0.12).normalized() * spd
 		return
 	strafe_t -= delta
 	if strafe_t <= 0.0:
