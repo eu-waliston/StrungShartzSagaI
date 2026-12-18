@@ -153,11 +153,6 @@ func _create_hand_anchors() -> void:
 		left_hand_anchor.on_skeleton_update()
 		left_hand_anchor.force_update_transform()
 
-	if right_hand_anchor != null:
-		right_hand_anchor.force_update_transform()
-	if left_hand_anchor != null:
-		left_hand_anchor.force_update_transform()
-
 
 func _create_arm_ik() -> void:
 	right_grip_target = Node3D.new()
@@ -344,6 +339,9 @@ func fit_weapon(
 		else:
 			weapon_socket.add_child(weapon_root)
 	weapon_root.transform = Transform3D(scaled_basis, translation)
+	weapon_socket.force_update_transform()
+	weapon_root.force_update_transform()
+	skeleton.force_update_transform()
 
 	# IK moves the complete arm chain so the animated wrist ends at the actual
 	# weapon grip marker. Finger curl remains driven by the original FPS Hands clip.
