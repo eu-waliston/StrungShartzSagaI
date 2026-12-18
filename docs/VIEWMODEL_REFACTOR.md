@@ -2,7 +2,7 @@
 
 O viewmodel agora separa as responsabilidades:
 
-- `RigHands` carrega o rig PSX, alinha a cena pela transformação inversa da câmera de autoria do GLB e controla as animações. A câmera interna fica inativa; somente sua transformação de repouso é usada como referencial.
+- `RigHands` carrega o rig PSX e controla as animações. O ponto de origem é calculado pelo osso camera do Skeleton3D: usamos somente sua posição de repouso para remover o deslocamento vertical de autoria, sem aplicar a rotação lateral desse osso ao viewmodel FPS.
 - `WeaponRoot` posiciona cada modelo de arma sem deformar ou redimensionar o rig.
 - `AssetsLib` carrega armas do pack Quaternius mantendo os materiais importados.
 - `weapons.gd` mantém os atributos de gameplay e guarda apenas o perfil visual de cada arma.
@@ -28,7 +28,7 @@ Cada entrada em `scripts/weapons.gd` usa:
 - `view_length`: comprimento visual desejado em unidades do mundo.
 - `view_position`: posição do socket no espaço do viewmodel.
 
-O pack Quaternius usa o eixo X como eixo longitudinal nos modelos selecionados, com o cano no sentido +X. O código aplica uma rotação de 90° em Y para orientar o cano para -Z, a direção frontal da câmera Godot. Os sockets de arma usam o mesmo espaço local da câmera de autoria do rig PSX; o offset do rig e os perfis mantêm a linha de empunhadura alinhada. Ajustes específicos podem usar `view_rotation_degrees`, `view_socket_rotation_degrees`, `muzzle_positive_x` e `sight_height`.
+O pack Quaternius usa o eixo X como eixo longitudinal nos modelos selecionados, com o cano no sentido +X. O código aplica uma rotação de 90° em Y para orientar o cano para -Z, a direção frontal da câmera Godot. O rig PSX é escalado para 0,36 e deslocado para dentro do campo de visão; os sockets das armas usam posição aproximada (0.057, -0.16, -0.58) no espaço local da câmera do jogo. Ajuste essa posição por arma conforme o enquadramento real. Ajustes específicos podem usar `view_rotation_degrees`, `view_socket_rotation_degrees`, `muzzle_positive_x` e `sight_height`.
 
 ## Animações do rig PSX
 
