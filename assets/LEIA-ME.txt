@@ -7,8 +7,8 @@ guns/     Guns & Explosives (FBX + texturas PBR). Texturas reduzidas para 1024 p
 enemies/  Gangster Pixel Character Sprite Sheets Pack (Craftpix, licença gratuita - veja enemies/LICENCA.txt).
           Sprites 128x128 usados como billboards animados.
 
-Modelos ainda sem uso no jogo: Flare_Gun (pistola de sinalização).
-Para trocar a aparência de uma arma, edite a chave "model" em scripts/weapons.gd.
+Flare_Gun (pistola de sinalização) agora é usado na arma 9. O Luger continua disponível em assets/guns/Luger/, mas seu cano está orientado no eixo local +Z, ao contrário do padrão -Z dos demais modelos do arsenal; por isso foi retirado do viewmodel.
+Para trocar a aparência de uma arma, edite model_id no perfil correspondente em resources/viewmodels/.
 
 ../addons/fps-hands  FPS Hands (Bytez) - braços animados em primeira pessoa (rigs AK, SMG, pistola e faca).
           Texturas reduzidas para 1024 px; sons, scripts e rigs não usados foram removidos. Confira a licença original do pacote.
