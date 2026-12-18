@@ -242,7 +242,7 @@ func _build_viewmodel() -> void:
 		left_grip,
 		current_view_profile.grip_offset,
 		current_view_profile.grip_scale_multiplier,
-		current_view_profile.two_handed
+		current_view_profile.uses_support_hand()
 	):
 		push_error("Falha ao encaixar %s no rig %s." % [model_name, current_view_profile.rig_kind])
 		return
